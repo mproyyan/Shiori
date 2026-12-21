@@ -6,6 +6,11 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A625277230D90076009D77F5 /* milestone.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277130D90076009D77F5 /* milestone.md */; };
+		A625277330D90076009D77F5 /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = A625277030D90076009D77F5 /* .gitignore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A625275630D8FFC5009D77F5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,6 +32,8 @@
 		A625274830D8FFC4009D77F5 /* Shiori.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Shiori.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A625275530D8FFC5009D77F5 /* ShioriTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShioriTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A625275F30D8FFC5009D77F5 /* ShioriUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShioriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A625277030D90076009D77F5 /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
+		A625277130D90076009D77F5 /* milestone.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = milestone.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -69,6 +76,8 @@
 		A625273F30D8FFC4009D77F5 = {
 			isa = PBXGroup;
 			children = (
+				A625277030D90076009D77F5 /* .gitignore */,
+				A625277130D90076009D77F5 /* milestone.md */,
 				A625274A30D8FFC4009D77F5 /* Shiori */,
 				A625275830D8FFC5009D77F5 /* ShioriTests */,
 				A625276230D8FFC5009D77F5 /* ShioriUITests */,
@@ -197,6 +206,8 @@
 		A625274630D8FFC4009D77F5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				A625277230D90076009D77F5 /* milestone.md in Resources */,
+				A625277330D90076009D77F5 /* .gitignore in Resources */,
 			);
 		};
 		A625275330D8FFC5009D77F5 /* Resources */ = {
