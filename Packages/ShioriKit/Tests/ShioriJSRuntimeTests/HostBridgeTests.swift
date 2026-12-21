@@ -1,0 +1,300 @@
+import CommonCrypto
+import Foundation
+import ShioriCore
+import ShioriJSRuntime
+import Testing
+
+@Suite("Host Bridges and ES2020 Shim")
+struct HostBridgeTests {
+    @Test func htmlBridgeParsesSelectorsAbsUrlAndAutoDisposes() async throws {
+        let runtime = JSRuntimeManager(configuration: TestFixtures.makeConfig(maxActiveDOMDocuments: 8))
+        let manifest = TestFixtures.makeManifest()
+
+        let script = """
+        globalThis.ShioriExtension = {
+          parseSample: function() {
+            const html = `
+              <html><body>
+                <div class="card">
+                  <a href="/manga/1" class="title">Shiori <span>Extra</span></a>
+                  <img data-src="covers/1.jpg" />
+                </div>
+                <div class="unclosed"><p>Recovered</div>
+              </body></html>
+            `;
+            const doc = ShioriHost.html.parse(html, "https://manga.test/library/");
+            const card = ShioriHost.html.selectFirst(doc, ".card");
+            const link = ShioriHost.html.selectFirst(card, "a.title");
+            const img = ShioriHost.html.selectFirst(card, "img");
+            const recovered = ShioriHost.html.selectFirst(doc, ".unclosed p");
+            return {
+              text: ShioriHost.html.text(link),
+              ownText: ShioriHost.html.ownText(link),
+              href: ShioriHost.html.attr(link, "href"),
+              absHref: ShioriHost.html.absUrl(link, "href"),
+              imgAbs: ShioriHost.html.absUrl(img, "data-src"),
+              outer: ShioriHost.html.html(recovered),
+              inner: ShioriHost.html.innerHtml(recovered)
+            };
+          }
+        };
+        """
+        try await runtime.load(manifest: manifest, script: script)
+        let data = try await runtime.invoke(extensionID: manifest.id, method: "parseSample", argumentsJSON: "[]")
+        let result = try JSONDecoder().decode([String: String].self, from: data)
+
+        #expect(result["text"] == "Shiori Extra")
+        #expect(result["ownText"] == "Shiori")
+        #expect(result["href"] == "/manga/1")
+        #expect(result["absHref"] == "https://manga.test/manga/1")
+        #expect(result["imgAbs"] == "https://manga.test/library/covers/1.jpg")
+        #expect(result["outer"] == "<p>Recovered</p>")
+        #expect(result["inner"] == "Recovered")
+
+        // Verify automatic disposal even though JS never called dispose().
+        let counts = await runtime.activeDOMCounts(for: manifest.id)
+        #expect(counts?.documents == 0)
+        #expect(counts?.elements == 0)
+        await runtime.unload(extensionID: manifest.id)
+    }
+
+    @Test func htmlBridgeEnforcesDocumentAndInputCaps() throws {
+        let bridge = HTMLBridge(maxInputBytes: 64, maxActiveDocuments: 2)
+        let d1 = try bridge.parse(html: "<p>1</p>")
+        _ = try bridge.parse(html: "<p>2</p>")
+
+        #expect(throws: RuntimeError.self) {
+            _ = try bridge.parse(html: "<p>3</p>")
+        }
+
+        bridge.dispose(docID: d1)
+        _ = try bridge.parse(html: "<p>4</p>")
+
+        let oversized = String(repeating: "a", count: 128)
+        #expect(throws: RuntimeError.self) {
+            _ = try bridge.parse(html: oversized)
+        }
+        bridge.disposeAll()
+        #expect(bridge.activeDocumentCount == 0)
+    }
+
+    @Test func cryptoBridgeMatchesKnownVectors() throws {
+        #expect(try CryptoBridge.sha256("hello") == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
+        #expect(try CryptoBridge.md5("hello") == "5d41402abc4b2a76b9719d911017c592")
+        #expect(
+            try CryptoBridge.hmacSha256(key: "key", data: "The quick brown fox jumps over the lazy dog")
+                == "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+        )
+
+        let encoded = CryptoBridge.base64Encode("栞 Shiori")
+        #expect(try CryptoBridge.base64Decode(encoded) == "栞 Shiori")
+
+        // AES-128-CBC + PKCS7 round-trip test vector
+        let key = Data("0123456789abcdef".utf8)
+        let iv = Data("abcdef0123456789".utf8)
+        let plaintext = Data("Shiori manga reader secret!".utf8)
+        var cipher = Data(count: plaintext.count + kCCBlockSizeAES128)
+        var outLen: size_t = 0
+        let status = cipher.withUnsafeMutableBytes { outPtr in
+            plaintext.withUnsafeBytes { inPtr in
+                key.withUnsafeBytes { keyPtr in
+                    iv.withUnsafeBytes { ivPtr in
+                        CCCrypt(
+                            CCOperation(kCCEncrypt),
+                            CCAlgorithm(kCCAlgorithmAES),
+                            CCOptions(kCCOptionPKCS7Padding),
+                            keyPtr.baseAddress, key.count,
+                            ivPtr.baseAddress,
+                            inPtr.baseAddress, plaintext.count,
+                            outPtr.baseAddress, plaintext.count + kCCBlockSizeAES128,
+                            &outLen
+                        )
+                    }
+                }
+            }
+        }
+        #expect(status == kCCSuccess)
+        cipher.removeSubrange(outLen..<cipher.count)
+
+        let decrypted = try CryptoBridge.aesDecrypt(
+            ciphertextBase64: cipher.base64EncodedString(),
+            keyBase64: key.base64EncodedString(),
+            ivBase64: iv.base64EncodedString(),
+            mode: "cbc"
+        )
+        #expect(decrypted == "Shiori manga reader secret!")
+    }
+
+    @Test func storageBridgeIsolatesExtensionsAndEnforcesCap() async throws {
+        let runtime = JSRuntimeManager(configuration: TestFixtures.makeConfig(maxStorageBytes: 64))
+        let extA = TestFixtures.makeManifest(id: "storage.a")
+        let extB = TestFixtures.makeManifest(id: "storage.b")
+
+        let script = """
+        globalThis.ShioriExtension = {
+          set: (k, v) => { ShioriHost.storage.set(k, v); return ShioriHost.storage.keys(); },
+          get: (k) => ShioriHost.storage.get(k),
+          remove: (k) => { ShioriHost.storage.remove(k); return ShioriHost.storage.keys(); }
+        };
+        """
+        try await runtime.load(manifest: extA, script: script)
+        try await runtime.load(manifest: extB, script: script)
+
+        _ = try await runtime.invoke(extensionID: extA.id, method: "set", argumentsJSON: #"["token","alpha"]"#)
+        let fromB = try await runtime.invoke(extensionID: extB.id, method: "get", argumentsJSON: #"["token"]"#)
+        #expect(String(data: fromB, encoding: .utf8) == "null")
+
+        let bigValue = String(repeating: "x", count: 100)
+        do {
+            _ = try await runtime.invoke(extensionID: extA.id, method: "set", argumentsJSON: #"["big","\#(bigValue)"]"#)
+            Issue.record("Expected resourceLimitExceeded")
+        } catch let error as RuntimeError {
+            if case .resourceLimitExceeded = error {
+                // expected
+            } else {
+                Issue.record("Unexpected error: \(error)")
+            }
+        }
+
+        let keysAfterRemove = try await runtime.invoke(extensionID: extA.id, method: "remove", argumentsJSON: #"["token"]"#)
+        #expect(String(data: keysAfterRemove, encoding: .utf8) == "[]")
+
+        await runtime.unload(extensionID: extA.id)
+        await runtime.unload(extensionID: extB.id)
+    }
+
+    @Test func consoleLogsRingBufferCapsAtLimit() async throws {
+        let runtime = JSRuntimeManager(configuration: TestFixtures.makeConfig(maxLogEntries: 5))
+        let manifest = TestFixtures.makeManifest(id: "log.ring")
+
+        let script = """
+        globalThis.ShioriExtension = {
+          emitLogs: function() {
+            for (let i = 1; i <= 8; i++) {
+              console.info("msg-" + i);
+            }
+            console.warn("warn-final");
+            return true;
+          }
+        };
+        """
+        try await runtime.load(manifest: manifest, script: script)
+        _ = try await runtime.invoke(extensionID: manifest.id, method: "emitLogs", argumentsJSON: "[]")
+
+        let logs = await runtime.logs(for: manifest.id)
+        #expect(logs.count == 5)
+        #expect(logs.first?.message == "msg-5")
+        #expect(logs.last?.message == "warn-final")
+        #expect(logs.last?.level == .warn)
+        await runtime.unload(extensionID: manifest.id)
+    }
+
+    @Test func es2020ShimAndFetchWork() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "shim")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { _ in
+            MockHTTPStub(
+                statusCode: 200,
+                headers: ["Content-Type": "application/json", "X-Custom": "ShioriOK"],
+                body: #"{"ok":true,"title":"Shiori"}"#
+            )
+        }
+
+        let runtime = JSRuntimeManager(configuration: TestFixtures.makeConfig())
+        let manifest = TestFixtures.makeManifest()
+        let script = """
+        globalThis.ShioriExtension = {
+          check: async function() {
+            const url = new URL("/search?q=shiori&page=2", "https://\(host)/base/");
+            url.searchParams.set("lang", "en");
+            const enc = new TextEncoder().encode("栞");
+            const dec = new TextDecoder().decode(enc);
+            const b64 = btoa("hello");
+            const raw = atob(b64);
+
+            let timedOutValue = false;
+            await new Promise((resolve) => {
+              const cancelId = setTimeout(() => { timedOutValue = "wrong"; }, 5);
+              clearTimeout(cancelId);
+              setTimeout(() => { timedOutValue = true; resolve(); }, 10);
+            });
+
+            const res = await fetch(url.href);
+            const json = await res.json();
+            return {
+              href: url.href,
+              dec: dec,
+              raw: raw,
+              timedOutValue: timedOutValue,
+              status: res.status,
+              header: res.headers.get("x-custom"),
+              title: json.title
+            };
+          }
+        };
+        """
+        try await runtime.load(manifest: manifest, script: script)
+        let data = try await runtime.invoke(extensionID: manifest.id, method: "check", argumentsJSON: "[]")
+        struct Result: Decodable {
+            let href: String
+            let dec: String
+            let raw: String
+            let timedOutValue: Bool
+            let status: Int
+            let header: String?
+            let title: String
+        }
+        let result = try JSONDecoder().decode(Result.self, from: data)
+        #expect(result.href == "https://\(host)/search?q=shiori&page=2&lang=en")
+        #expect(result.dec == "栞")
+        #expect(result.raw == "hello")
+        #expect(result.timedOutValue == true)
+        #expect(result.status == 200)
+        #expect(result.header == "ShioriOK")
+        #expect(result.title == "Shiori")
+        await runtime.unload(extensionID: manifest.id)
+    }
+
+    @Test func httpCookieJarIsIsolatedPerExtension() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "cookies")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { request in
+            if request.url?.path == "/login" {
+                return MockHTTPStub(
+                    statusCode: 200,
+                    headers: ["Set-Cookie": "session=alpha; Path=/"],
+                    body: "logged-in"
+                )
+            }
+            let cookieHeader = request.value(forHTTPHeaderField: "Cookie") ?? ""
+            return MockHTTPStub(statusCode: 200, headers: ["Content-Type": "text/plain"], body: cookieHeader)
+        }
+
+        let runtime = JSRuntimeManager(configuration: TestFixtures.makeConfig())
+        let extA = TestFixtures.makeManifest(id: "cookie.a")
+        let extB = TestFixtures.makeManifest(id: "cookie.b")
+
+        let script = """
+        globalThis.ShioriExtension = {
+          call: async (path) => {
+            const res = await ShioriHost.http.request({ url: "https://\(host)" + path });
+            return res.body;
+          }
+        };
+        """
+        try await runtime.load(manifest: extA, script: script)
+        try await runtime.load(manifest: extB, script: script)
+
+        _ = try await runtime.invoke(extensionID: extA.id, method: "call", argumentsJSON: #"["/login"]"#)
+        let alphaEcho = try await runtime.invoke(extensionID: extA.id, method: "call", argumentsJSON: #"["/whoami"]"#)
+        let betaEcho = try await runtime.invoke(extensionID: extB.id, method: "call", argumentsJSON: #"["/whoami"]"#)
+
+        #expect(String(data: alphaEcho, encoding: .utf8)?.contains("session=alpha") == true)
+        #expect(String(data: betaEcho, encoding: .utf8)?.contains("session=alpha") == false)
+
+        await runtime.unload(extensionID: extA.id)
+        await runtime.unload(extensionID: extB.id)
+    }
+}

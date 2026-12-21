@@ -45,6 +45,7 @@ public final class HTTPBridge: @unchecked Sendable {
 
         self.delegate = SessionDelegate(
             validator: validator,
+            cookieStorage: self.cookieStorage,
             maxResponseBytes: self.maxResponseBytes
         )
         self.session = URLSession(configuration: config, delegate: self.delegate, delegateQueue: nil)
@@ -84,6 +85,17 @@ public final class HTTPBridge: @unchecked Sendable {
         if let headers = request.headers {
             for (key, value) in headers {
                 urlRequest.setValue(value, forHTTPHeaderField: key)
+            }
+        }
+        // Explicitly attach cookies from this bridge's isolated cookie jar (works identically for live HTTP and URLProtocol).
+        if let storedCookies = cookieStorage.cookies(for: url), !storedCookies.isEmpty {
+            let cookieFields = HTTPCookie.requestHeaderFields(with: storedCookies)
+            for (key, value) in cookieFields {
+                if let existing = urlRequest.value(forHTTPHeaderField: key), !existing.isEmpty {
+                    urlRequest.setValue("\(existing); \(value)", forHTTPHeaderField: key)
+                } else {
+                    urlRequest.setValue(value, forHTTPHeaderField: key)
+                }
             }
         }
         if let body = request.body, method == "POST" {
@@ -179,12 +191,14 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
     }
 
     private let validator: URLValidator
+    private let cookieStorage: HTTPCookieStorage
     private let maxResponseBytes: Int
     private let lock = NSLock()
     private var tasks: [Int: TaskState] = [:]
 
-    init(validator: URLValidator, maxResponseBytes: Int) {
+    init(validator: URLValidator, cookieStorage: HTTPCookieStorage, maxResponseBytes: Int) {
         self.validator = validator
+        self.cookieStorage = cookieStorage
         self.maxResponseBytes = maxResponseBytes
     }
 
@@ -318,6 +332,12 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         var normalizedHeaders: [String: String] = [:]
         for (key, value) in httpResponse.allHeaderFields {
             normalizedHeaders[String(describing: key)] = String(describing: value)
+        }
+        if let responseURL = httpResponse.url {
+            let cookies = HTTPCookie.cookies(withResponseHeaderFields: normalizedHeaders, for: responseURL)
+            for cookie in cookies {
+                cookieStorage.setCookie(cookie)
+            }
         }
 
         let bodyEncoding = state.encodingName ?? httpResponse.textEncodingName
