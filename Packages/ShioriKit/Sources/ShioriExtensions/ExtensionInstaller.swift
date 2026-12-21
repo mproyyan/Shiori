@@ -11,6 +11,7 @@ public actor ExtensionInstaller {
     public let hostAppVersion: SemanticVersion
     public let hostAPIVersion: SemanticVersion
     public let maxBundleBytes: Int
+    private let cookieStore: SourceCookieStore?
     private let urlValidator: URLValidator
     private let urlSession: URLSession
 
@@ -21,6 +22,7 @@ public actor ExtensionInstaller {
         hostAppVersion: SemanticVersion = SemanticVersion(major: 1, minor: 0, patch: 0),
         hostAPIVersion: SemanticVersion = SemanticVersion(major: 1, minor: 0, patch: 0),
         maxBundleBytes: Int = 512 * 1024,
+        cookieStore: SourceCookieStore? = nil,
         urlValidator: URLValidator = URLValidator(allowInsecureHTTP: false, resolveDNS: true),
         urlSession: URLSession = .shared
     ) {
@@ -30,6 +32,7 @@ public actor ExtensionInstaller {
         self.hostAppVersion = hostAppVersion
         self.hostAPIVersion = hostAPIVersion
         self.maxBundleBytes = max(1, maxBundleBytes)
+        self.cookieStore = cookieStore
         self.urlValidator = urlValidator
         self.urlSession = urlSession
     }
@@ -261,6 +264,7 @@ public actor ExtensionInstaller {
 
     public func clearSourceData(extensionID: String) async throws {
         await runtimeManager.unload(extensionID: extensionID)
+        cookieStore?.clearCookies(for: extensionID)
         let kvFile = storagePaths.kvStorageFileURL(for: extensionID)
         try? FileManager.default.removeItem(at: kvFile)
         try await installedRepository.clearLogs(extensionID: extensionID)
