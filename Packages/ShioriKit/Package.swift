@@ -69,6 +69,10 @@ let package = Package(
         .testTarget(
             name: "ShioriPersistenceTests",
             dependencies: ["ShioriPersistence", "ShioriCore"]
+        ),
+        .testTarget(
+            name: "ShioriReaderTests",
+            dependencies: ["ShioriReader", "ShioriCore"]
         )
     ]
 )
