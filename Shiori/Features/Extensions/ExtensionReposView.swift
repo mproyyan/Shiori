@@ -65,17 +65,6 @@ struct ExtensionReposView: View {
         .sheet(isPresented: $viewModel.isShowingAddSheet) {
             addRepoSheet
         }
-        .alert(
-            "Third-Party Extension Warning",
-            isPresented: $viewModel.isShowingTrustConfirmation
-        ) {
-            Button("Cancel", role: .cancel) {}
-            Button("Trust & Add") {
-                Task { await viewModel.confirmAddRepository() }
-            }
-        } message: {
-            Text("Third-party extensions run JavaScript code and are not audited by Shiori. Only add repositories you trust.")
-        }
         .confirmationDialog(
             "Remove Repository",
             isPresented: Binding(
@@ -173,6 +162,17 @@ struct ExtensionReposView: View {
                     .disabled(viewModel.isWorking || viewModel.newRepoURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("confirm-add-repo-button")
                 }
+            }
+            .alert(
+                "Third-Party Extension Warning",
+                isPresented: $viewModel.isShowingTrustConfirmation
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Trust & Add") {
+                    Task { await viewModel.confirmAddRepository() }
+                }
+            } message: {
+                Text("Third-party extensions run JavaScript code and are not audited by Shiori. Only add repositories you trust.")
             }
         }
         .presentationDetents([.medium])

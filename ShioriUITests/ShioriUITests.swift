@@ -89,4 +89,39 @@ final class ShioriUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Paper Lantern Chronicles"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testMilestone5BrowseExtensionsAndReposFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launch()
+
+        app.tabBars.buttons["Browse"].tap()
+        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
+
+        let extensionsSegment = app.segmentedControls.buttons["Extensions"]
+        XCTAssertTrue(extensionsSegment.waitForExistence(timeout: 5))
+        extensionsSegment.tap()
+        XCTAssertTrue(app.switches["show-nsfw-toggle"].waitForExistence(timeout: 5))
+
+        app.buttons["browse-repos-button"].tap()
+        XCTAssertTrue(app.navigationBars["Extension Repositories"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Extension Repositories"].waitForExistence(timeout: 5))
+
+        app.buttons["add-repo-button"].tap()
+        let urlField = app.textFields["repo-url-field"]
+        XCTAssertTrue(urlField.waitForExistence(timeout: 5))
+        urlField.tap()
+        urlField.typeText("https://example.com/index.min.json")
+        app.buttons["confirm-add-repo-button"].tap()
+
+        XCTAssertTrue(app.alerts["Third-Party Extension Warning"].waitForExistence(timeout: 5))
+        app.alerts["Third-Party Extension Warning"].buttons["Cancel"].tap()
+        app.buttons["Cancel"].tap()
+
+        // Confirm More -> Extension Repositories route also works.
+        app.tabBars.buttons["More"].tap()
+        app.buttons["Extension Repositories"].tap()
+        XCTAssertTrue(app.navigationBars["Extension Repositories"].waitForExistence(timeout: 5))
+    }
 }
