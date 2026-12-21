@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B00000000000000000000101 /* ShioriCore in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000201 /* ShioriCore */; };
+		B00000000000000000000102 /* ShioriPersistence in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000202 /* ShioriPersistence */; };
+		B00000000000000000000103 /* ShioriReader in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000203 /* ShioriReader */; };
+		B00000000000000000000104 /* ShioriDownloads in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000204 /* ShioriDownloads */; };
+		B00000000000000000000105 /* ShioriJSRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000205 /* ShioriJSRuntime */; };
+		B00000000000000000000106 /* ShioriExtensions in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000206 /* ShioriExtensions */; };
+		B00000000000000000000107 /* ShioriSync in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000207 /* ShioriSync */; };
+		B00000000000000000000108 /* ShioriLocalFiles in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000208 /* ShioriLocalFiles */; };
+		B00000000000000000000109 /* ShioriUI in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000209 /* ShioriUI */; };
+		B00000000000000000000110 /* ShioriCore in Frameworks */ = {isa = PBXBuildFile; productRef = B00000000000000000000210 /* ShioriCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -76,11 +86,21 @@
 		A625274530D8FFC4009D77F5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				B00000000000000000000101 /* ShioriCore in Frameworks */,
+				B00000000000000000000102 /* ShioriPersistence in Frameworks */,
+				B00000000000000000000103 /* ShioriReader in Frameworks */,
+				B00000000000000000000104 /* ShioriDownloads in Frameworks */,
+				B00000000000000000000105 /* ShioriJSRuntime in Frameworks */,
+				B00000000000000000000106 /* ShioriExtensions in Frameworks */,
+				B00000000000000000000107 /* ShioriSync in Frameworks */,
+				B00000000000000000000108 /* ShioriLocalFiles in Frameworks */,
+				B00000000000000000000109 /* ShioriUI in Frameworks */,
 			);
 		};
 		A625275230D8FFC5009D77F5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				B00000000000000000000110 /* ShioriCore in Frameworks */,
 			);
 		};
 		A625275C30D8FFC5009D77F5 /* Frameworks */ = {
@@ -166,6 +186,17 @@
 				A625274A30D8FFC4009D77F5 /* Shiori */,
 			);
 			name = Shiori;
+			packageProductDependencies = (
+				B00000000000000000000201 /* ShioriCore */,
+				B00000000000000000000202 /* ShioriPersistence */,
+				B00000000000000000000203 /* ShioriReader */,
+				B00000000000000000000204 /* ShioriDownloads */,
+				B00000000000000000000205 /* ShioriJSRuntime */,
+				B00000000000000000000206 /* ShioriExtensions */,
+				B00000000000000000000207 /* ShioriSync */,
+				B00000000000000000000208 /* ShioriLocalFiles */,
+				B00000000000000000000209 /* ShioriUI */,
+			);
 			productName = Shiori;
 			productReference = A625274830D8FFC4009D77F5 /* Shiori.app */;
 			productType = "com.apple.product-type.application";
@@ -187,6 +218,9 @@
 				A625275830D8FFC5009D77F5 /* ShioriTests */,
 			);
 			name = ShioriTests;
+			packageProductDependencies = (
+				B00000000000000000000210 /* ShioriCore */,
+			);
 			productName = ShioriTests;
 			productReference = A625275530D8FFC5009D77F5 /* ShioriTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -244,6 +278,9 @@
 			);
 			mainGroup = A625273F30D8FFC4009D77F5;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A625274930D8FFC4009D77F5 /* Products */;
 			projectDirPath = "";
@@ -611,6 +648,66 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ShioriKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B00000000000000000000201 /* ShioriCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriCore;
+		};
+		B00000000000000000000202 /* ShioriPersistence */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriPersistence;
+		};
+		B00000000000000000000203 /* ShioriReader */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriReader;
+		};
+		B00000000000000000000204 /* ShioriDownloads */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriDownloads;
+		};
+		B00000000000000000000205 /* ShioriJSRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriJSRuntime;
+		};
+		B00000000000000000000206 /* ShioriExtensions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriExtensions;
+		};
+		B00000000000000000000207 /* ShioriSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriSync;
+		};
+		B00000000000000000000208 /* ShioriLocalFiles */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriLocalFiles;
+		};
+		B00000000000000000000209 /* ShioriUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriUI;
+		};
+		B00000000000000000000210 /* ShioriCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00000000000000000000301 /* XCLocalSwiftPackageReference "Packages/ShioriKit" */;
+			productName = ShioriCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A625274030D8FFC4009D77F5 /* Project object */;
 	validationLevel = 1;

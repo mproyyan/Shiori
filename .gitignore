@@ -6,5 +6,10 @@ skills-lock.json
 PRD/
 TDD/
 
+.build/
+.swiftpm/
+xcuserdata/
+.DS_Store
+
 PRD/
 TDD/
