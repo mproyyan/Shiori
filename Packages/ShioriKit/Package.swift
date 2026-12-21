@@ -52,7 +52,7 @@ let package = Package(
         ),
         .target(
             name: "ShioriExtensions",
-            dependencies: ["ShioriCore", "ShioriJSRuntime", "ShioriPersistence"]
+            dependencies: ["ShioriCore", "ShioriJSRuntime", "ShioriPersistence", "ShioriReader"]
         ),
         .target(
             name: "ShioriSync",
@@ -84,7 +84,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ShioriExtensionsTests",
-            dependencies: ["ShioriExtensions", "ShioriJSRuntime", "ShioriPersistence", "ShioriCore"]
+            dependencies: ["ShioriExtensions", "ShioriJSRuntime", "ShioriPersistence", "ShioriReader", "ShioriCore"]
         )
     ]
 )

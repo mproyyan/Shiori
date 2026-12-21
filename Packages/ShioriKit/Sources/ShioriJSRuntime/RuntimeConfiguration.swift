@@ -19,6 +19,8 @@ public struct RuntimeConfiguration: Sendable {
     public var resolveDNSForSSRF: Bool
     /// Optional factory for customizing `URLSessionConfiguration` (e.g. injecting mock `URLProtocol` in tests).
     public var urlSessionConfigurationFactory: (@Sendable () -> URLSessionConfiguration)?
+    /// Optional provider supplying a persistent isolated `HTTPCookieStorage` per `sourceID`.
+    public var cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)?
 
     public init(
         hostVersion: String = "1.0.0",
@@ -34,7 +36,8 @@ public struct RuntimeConfiguration: Sendable {
         idleEvictionSeconds: TimeInterval = 300.0,
         storageDirectory: URL? = nil,
         resolveDNSForSSRF: Bool = true,
-        urlSessionConfigurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil
+        urlSessionConfigurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil,
+        cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)? = nil
     ) {
         self.hostVersion = hostVersion
         self.supportedAPIVersion = supportedAPIVersion
@@ -50,5 +53,6 @@ public struct RuntimeConfiguration: Sendable {
         self.storageDirectory = storageDirectory
         self.resolveDNSForSSRF = resolveDNSForSSRF
         self.urlSessionConfigurationFactory = urlSessionConfigurationFactory
+        self.cookieStorageProvider = cookieStorageProvider
     }
 }

@@ -47,6 +47,7 @@ final class ExtensionWorker: @unchecked Sendable {
             maxRequestsPerCall: config.maxHTTPRequestsPerCall,
             maxResponseBytes: config.maxHTTPResponseBytes,
             defaultTimeoutSeconds: config.defaultTimeoutSeconds,
+            cookieStorage: config.cookieStorageProvider?(manifest.id),
             configurationFactory: config.urlSessionConfigurationFactory
         )
         self.htmlBridge = HTMLBridge(

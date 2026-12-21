@@ -20,6 +20,7 @@ public final class HTTPBridge: @unchecked Sendable {
         maxRequestsPerCall: Int = 20,
         maxResponseBytes: Int = 10 * 1024 * 1024,
         defaultTimeoutSeconds: TimeInterval = 15.0,
+        cookieStorage: HTTPCookieStorage? = nil,
         configurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil
     ) {
         self.sourceID = sourceID
@@ -29,14 +30,19 @@ public final class HTTPBridge: @unchecked Sendable {
         self.defaultTimeoutSeconds = max(0.1, defaultTimeoutSeconds)
 
         let config = configurationFactory?() ?? URLSessionConfiguration.ephemeral
-        let isolatedStorage = URLSessionConfiguration.ephemeral.httpCookieStorage
-        if let configured = config.httpCookieStorage, configured !== HTTPCookieStorage.shared {
-            self.cookieStorage = configured
-        } else if let isolatedStorage {
-            config.httpCookieStorage = isolatedStorage
-            self.cookieStorage = isolatedStorage
+        if let cookieStorage {
+            config.httpCookieStorage = cookieStorage
+            self.cookieStorage = cookieStorage
         } else {
-            self.cookieStorage = .shared
+            let isolatedStorage = URLSessionConfiguration.ephemeral.httpCookieStorage
+            if let configured = config.httpCookieStorage, configured !== HTTPCookieStorage.shared {
+                self.cookieStorage = configured
+            } else if let isolatedStorage {
+                config.httpCookieStorage = isolatedStorage
+                self.cookieStorage = isolatedStorage
+            } else {
+                self.cookieStorage = .shared
+            }
         }
         config.httpShouldSetCookies = true
         config.httpCookieAcceptPolicy = .onlyFromMainDocumentDomain
