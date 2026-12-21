@@ -1,0 +1,204 @@
+import ShioriCore
+import SwiftUI
+
+/// Full Manga Detail screen featuring metadata header, favorite/category actions, and chapter list management.
+struct MangaDetailView: View {
+    @State private var viewModel: MangaDetailViewModel
+    let onOpenReader: (Int64, Int64, Int?) -> Void
+
+    init(
+        mangaID: Int64,
+        mangaRepository: any MangaRepository,
+        chapterRepository: any ChapterRepository,
+        categoryRepository: any CategoryRepository,
+        historyRepository: any HistoryRepository,
+        onOpenReader: @escaping (Int64, Int64, Int?) -> Void
+    ) {
+        _viewModel = State(
+            initialValue: MangaDetailViewModel(
+                mangaID: mangaID,
+                mangaRepository: mangaRepository,
+                chapterRepository: chapterRepository,
+                categoryRepository: categoryRepository,
+                historyRepository: historyRepository
+            )
+        )
+        self.onOpenReader = onOpenReader
+    }
+
+    var body: some View {
+        List {
+            if let manga = viewModel.manga {
+                Section {
+                    MangaDetailHeaderView(
+                        manga: manga,
+                        primaryCTATitle: viewModel.primaryCTATitle,
+                        isCTAEnabled: viewModel.resumeChapter != nil,
+                        isSynopsisExpanded: viewModel.isSynopsisExpanded,
+                        assignedCategoryCount: viewModel.assignedCategoryIDs.count,
+                        onCoverTap: { viewModel.isShowingCoverPreview = true },
+                        onPrimaryCTA: openResumeChapter,
+                        onToggleFavorite: toggleFavorite,
+                        onOpenCategories: { viewModel.isShowingCategorySheet = true },
+                        onToggleSynopsis: { viewModel.isSynopsisExpanded.toggle() }
+                    )
+                    .listRowSeparator(.hidden)
+                }
+
+                Section("^[\(viewModel.chapters.count) chapter](inflect: true)") {
+                    if viewModel.chapters.isEmpty {
+                        ContentUnavailableView(
+                            "No Chapters Found",
+                            systemImage: "list.bullet",
+                            description: Text("No chapters match the current filter.")
+                        )
+                    } else {
+                        ForEach(viewModel.chapters) { chapter in
+                            chapterRow(for: chapter)
+                        }
+                    }
+                }
+            } else {
+                ContentUnavailableView(
+                    "Manga Not Found",
+                    systemImage: "book.closed",
+                    description: Text("This series is not currently available in your local database.")
+                )
+            }
+        }
+        .listStyle(.plain)
+        .navigationTitle(viewModel.manga?.title ?? String(localized: "Manga Detail"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Filter Chapters", systemImage: "line.3.horizontal.decrease.circle") {
+                    viewModel.isShowingFilterSheet = true
+                }
+                Button(viewModel.isEditingSelection ? "Done" : "Select") {
+                    viewModel.isEditingSelection.toggle()
+                    if !viewModel.isEditingSelection {
+                        viewModel.selectedChapterIDs.removeAll()
+                    }
+                }
+            }
+
+            if viewModel.isEditingSelection && !viewModel.selectedChapterIDs.isEmpty {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Button("Read") {
+                        Task { await viewModel.markSelectedRead(true) }
+                    }
+                    Button("Unread") {
+                        Task { await viewModel.markSelectedRead(false) }
+                    }
+                    Button("Bookmark") {
+                        Task { await viewModel.bookmarkSelected(true) }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $viewModel.isShowingFilterSheet) {
+            ChapterFilterSheet(viewModel: viewModel)
+        }
+        .sheet(isPresented: $viewModel.isShowingCategorySheet) {
+            CategoryAssignmentSheet(
+                categories: viewModel.categories,
+                initialSelection: viewModel.assignedCategoryIDs
+            ) { selection in
+                Task { await viewModel.saveCategoryAssignments(selection) }
+            }
+        }
+        .fullScreenCover(isPresented: $viewModel.isShowingCoverPreview) {
+            FullScreenCoverSheet(
+                urlString: viewModel.manga?.thumbnailURL,
+                title: viewModel.manga?.title ?? ""
+            )
+        }
+        .alert(
+            "Error",
+            isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.dismissError() } }
+            )
+        ) {
+            Button("OK", action: viewModel.dismissError)
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+        .task {
+            viewModel.startObserving()
+        }
+        .onDisappear {
+            viewModel.stopObserving()
+        }
+    }
+
+    private func chapterRow(for chapter: Chapter) -> some View {
+        Button {
+            handleChapterTap(chapter)
+        } label: {
+            HStack {
+                if viewModel.isEditingSelection, let id = chapter.id {
+                    Image(systemName: viewModel.selectedChapterIDs.contains(id) ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(.tint)
+                }
+                ChapterRowView(chapter: chapter)
+            }
+        }
+        .buttonStyle(.plain)
+        .swipeActions(edge: .trailing) {
+            Button(
+                chapter.isRead ? "Mark Unread" : "Mark Read",
+                systemImage: chapter.isRead ? "circle" : "checkmark.circle"
+            ) {
+                Task { await viewModel.setChapterRead(chapter, isRead: !chapter.isRead) }
+            }
+            .tint(chapter.isRead ? .orange : .green)
+
+            Button("Read Previous", systemImage: "checkmark.circle.badge.questionmark") {
+                Task { await viewModel.markPreviousAsRead(from: chapter) }
+            }
+            .tint(.blue)
+        }
+        .swipeActions(edge: .leading) {
+            Button(
+                chapter.isBookmarked ? "Unbookmark" : "Bookmark",
+                systemImage: chapter.isBookmarked ? "bookmark.slash" : "bookmark"
+            ) {
+                Task { await viewModel.toggleChapterBookmark(chapter) }
+            }
+            .tint(.indigo)
+        }
+    }
+
+    private func handleChapterTap(_ chapter: Chapter) {
+        if viewModel.isEditingSelection, let id = chapter.id {
+            if viewModel.selectedChapterIDs.contains(id) {
+                viewModel.selectedChapterIDs.remove(id)
+            } else {
+                viewModel.selectedChapterIDs.insert(id)
+            }
+            return
+        }
+        openChapter(chapter)
+    }
+
+    private func openResumeChapter() {
+        guard let chapter = viewModel.resumeChapter else { return }
+        openChapter(chapter)
+    }
+
+    private func openChapter(_ chapter: Chapter) {
+        guard let chapterID = chapter.id else { return }
+        Task {
+            await viewModel.recordChapterOpened(chapter)
+        }
+        let initialPage = (!chapter.isRead && chapter.lastPageRead > 0) ? chapter.lastPageRead : nil
+        onOpenReader(viewModel.mangaID, chapterID, initialPage)
+    }
+
+    private func toggleFavorite() {
+        Task {
+            await viewModel.toggleFavorite()
+        }
+    }
+}

@@ -3,12 +3,13 @@ import SwiftUI
 /// Adaptive 5-tab root shell with independent `NavigationStack` hierarchies per tab.
 struct RootTabView: View {
     @State private var coordinator = NavigationCoordinator()
+    @Environment(\.appEnvironment) private var environment
 
     var body: some View {
         TabView(selection: $coordinator.selectedTab) {
             Tab(AppTab.library.title, systemImage: AppTab.library.systemImage, value: AppTab.library) {
                 NavigationStack(path: $coordinator.libraryPath) {
-                    TabPlaceholderView(tab: .library)
+                    libraryRoot
                         .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
                 }
             }
@@ -24,7 +25,7 @@ struct RootTabView: View {
 
             Tab(AppTab.history.title, systemImage: AppTab.history.systemImage, value: AppTab.history) {
                 NavigationStack(path: $coordinator.historyPath) {
-                    TabPlaceholderView(tab: .history)
+                    historyRoot
                         .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
                 }
             }
@@ -40,18 +41,58 @@ struct RootTabView: View {
 
             Tab(AppTab.more.title, systemImage: AppTab.more.systemImage, value: AppTab.more) {
                 NavigationStack(path: $coordinator.morePath) {
-                    TabPlaceholderView(tab: .more)
-                        .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
+                    MoreView(
+                        importSampleAction: environment.map { env in { try await env.importSampleLibrary() } },
+                        onNavigate: { route in coordinator.push(route, in: .more) }
+                    )
+                    .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
                 }
             }
             .accessibilityIdentifier(AppTab.more.accessibilityIdentifier)
         }
         .tabViewStyle(.sidebarAdaptable)
+        .environment(coordinator)
         .fullScreenCover(item: $coordinator.activeReaderItem, content: ReaderPlaceholderView.init)
+    }
+
+    @ViewBuilder
+    private var libraryRoot: some View {
+        if let environment,
+           let mangaRepo = environment.mangaRepository,
+           let categoryRepo = environment.categoryRepository {
+            LibraryView(
+                mangaRepository: mangaRepo,
+                categoryRepository: categoryRepo,
+                settingsStore: environment.settingsStore,
+                importSampleAction: { try await environment.importSampleLibrary() },
+                onSelectManga: { mangaID in
+                    coordinator.push(.mangaDetail(mangaID: mangaID), in: .library)
+                }
+            )
+        } else {
+            TabPlaceholderView(tab: .library)
+        }
+    }
+
+    @ViewBuilder
+    private var historyRoot: some View {
+        if let historyRepo = environment?.historyRepository {
+            HistoryView(
+                historyRepository: historyRepo,
+                onSelectManga: { mangaID in
+                    coordinator.push(.mangaDetail(mangaID: mangaID), in: .history)
+                },
+                onResumeChapter: { mangaID, chapterID in
+                    coordinator.openReader(mangaID: mangaID, chapterID: chapterID)
+                }
+            )
+        } else {
+            TabPlaceholderView(tab: .history)
+        }
     }
 }
 
 #Preview {
     RootTabView()
-        .environment(\.appEnvironment, AppEnvironment())
+        .environment(\.appEnvironment, AppEnvironment.makeLive(arguments: ["-ui-testing-in-memory"]))
 }
