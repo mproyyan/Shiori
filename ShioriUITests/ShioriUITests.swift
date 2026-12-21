@@ -38,6 +38,10 @@ final class ShioriUITests: XCTestCase {
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         continueButton.tap()
 
+        // Tap center of the real reader canvas to reveal HUD and close button.
+        let centerCoord = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        centerCoord.tap()
+
         let closeButton = app.buttons["Close"]
         XCTAssertTrue(closeButton.waitForExistence(timeout: 5))
         closeButton.tap()
@@ -49,5 +53,40 @@ final class ShioriUITests: XCTestCase {
         app.buttons["Categories"].tap()
         XCTAssertTrue(app.navigationBars["Categories"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Reading"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMilestone2ReaderNavigationAndSettingsFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launch()
+
+        let importButton = app.buttons["Import Sample Library"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 5))
+        importButton.tap()
+
+        let sampleCard = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paper Lantern Chronicles'")).firstMatch
+        XCTAssertTrue(sampleCard.waitForExistence(timeout: 5))
+        sampleCard.tap()
+
+        let continueButton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue' OR label == 'Start'")).firstMatch
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
+        continueButton.tap()
+
+        // Reveal HUD via center tap.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let settingsButton = app.buttons["Reader Settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
+        settingsButton.tap()
+
+        XCTAssertTrue(app.navigationBars["Reader Settings"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+
+        let closeButton = app.buttons["Close"]
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 5))
+        closeButton.tap()
+
+        XCTAssertTrue(app.navigationBars["Paper Lantern Chronicles"].waitForExistence(timeout: 5))
     }
 }
