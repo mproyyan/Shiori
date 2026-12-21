@@ -124,4 +124,35 @@ final class ShioriUITests: XCTestCase {
         app.buttons["Extension Repositories"].tap()
         XCTAssertTrue(app.navigationBars["Extension Repositories"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testMilestone6BrowseGlobalSearchAndOfficialRepoQuickFillFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launch()
+
+        app.tabBars.buttons["Browse"].tap()
+        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
+
+        // Open Global Search.
+        app.buttons["browse-global-search-button"].tap()
+        XCTAssertTrue(app.navigationBars["Global Search"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Open Repositories -> Add -> Official Quick-Fill.
+        app.buttons["browse-repos-button"].tap()
+        XCTAssertTrue(app.navigationBars["Extension Repositories"].waitForExistence(timeout: 5))
+        app.buttons["add-repo-button"].tap()
+        let quickFill = app.buttons["use-official-repo-button"]
+        XCTAssertTrue(quickFill.waitForExistence(timeout: 5))
+        quickFill.tap()
+
+        let urlField = app.textFields["repo-url-field"]
+        XCTAssertEqual(urlField.value as? String, "https://mproyyan.github.io/Shiori-Extensions/index.min.json")
+
+        app.buttons["confirm-add-repo-button"].tap()
+        XCTAssertTrue(app.alerts["Third-Party Extension Warning"].waitForExistence(timeout: 5))
+        app.alerts["Third-Party Extension Warning"].buttons["Cancel"].tap()
+        app.buttons["Cancel"].tap()
+    }
 }
