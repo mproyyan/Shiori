@@ -226,10 +226,11 @@ final class MangaDetailViewModel {
     }
 
     static func formatChapterNumber(_ value: Double) -> String {
+        let style = FloatingPointFormatStyle<Double>(locale: Locale(identifier: "en_US_POSIX"))
         if value.rounded() == value {
-            Int(value).formatted()
+            return value.formatted(style.precision(.fractionLength(0)).grouping(.never))
         } else {
-            value.formatted(.number.precision(.fractionLength(1)))
+            return value.formatted(style.precision(.fractionLength(1)).grouping(.never))
         }
     }
 
