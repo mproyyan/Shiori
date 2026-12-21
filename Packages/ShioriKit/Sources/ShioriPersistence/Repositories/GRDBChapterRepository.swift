@@ -25,6 +25,17 @@ public struct GRDBChapterRepository: ChapterRepository, Sendable {
         return ValueObservationStream.make(from: writer, observation: observation)
     }
 
+    public func fetchChapters(mangaID: Int64) async throws -> [Chapter] {
+        try await writer.read { db in
+            try Self.fetchChapters(
+                in: db,
+                mangaID: mangaID,
+                filter: ChapterFilter(),
+                sort: .chapterNumberAscending
+            )
+        }
+    }
+
     public func mergeRemoteChapters(
         mangaID: Int64,
         chapters remoteChapters: [RemoteChapterDTO]

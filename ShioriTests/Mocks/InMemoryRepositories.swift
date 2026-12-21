@@ -107,6 +107,10 @@ actor InMemoryChapterRepository: ChapterRepository {
             .sorted { $0.sourceOrder < $1.sourceOrder }
     }
 
+    func fetchChapters(mangaID: Int64) async throws -> [Chapter] {
+        computeChapters(mangaID: mangaID, filter: ChapterFilter(), sort: .chapterNumberAscending)
+    }
+
     func mergeRemoteChapters(mangaID: Int64, chapters: [RemoteChapterDTO]) async throws -> ChapterMergeResult {
         ChapterMergeResult(insertedCount: 0, updatedCount: 0)
     }

@@ -84,6 +84,10 @@ private actor FakeChapterRepository: ChapterRepository {
         Array(chapters.values.filter { $0.mangaID == mangaID })
     }
 
+    func fetchChapters(mangaID: Int64) async throws -> [Chapter] {
+        currentChapters(mangaID: mangaID)
+    }
+
     func mergeRemoteChapters(mangaID: Int64, chapters remote: [RemoteChapterDTO]) async throws -> ChapterMergeResult {
         var inserted = 0
         var updated = 0
