@@ -26,6 +26,16 @@ private actor FakeMangaRepository: MangaRepository {
             }
     }
 
+    nonisolated func observeManga(id: Int64) -> AsyncThrowingStream<Manga?, Error> {
+        AsyncThrowingStream { continuation in
+            Task {
+                let manga = try? await self.fetchManga(id: id)
+                continuation.yield(manga)
+                continuation.finish()
+            }
+        }
+    }
+
     func fetchManga(id: Int64) async throws -> Manga? { storage[id] }
 
     func upsertManga(_ manga: Manga) async throws -> Manga {
@@ -157,7 +167,25 @@ private actor FakeCategoryRepository: CategoryRepository {
         items.removeAll { $0.id == id }
     }
 
-    func assignCategories(mangaID: Int64, categoryIDs: [Int64]) async throws {}
+    private var assignments: [Int64: Set<Int64>] = [:]
+
+    nonisolated func observeCategoryIDs(forMangaID mangaID: Int64) -> AsyncThrowingStream<Set<Int64>, Error> {
+        AsyncThrowingStream { continuation in
+            Task {
+                let ids = await self.currentCategoryIDs(forMangaID: mangaID)
+                continuation.yield(ids)
+                continuation.finish()
+            }
+        }
+    }
+
+    private func currentCategoryIDs(forMangaID mangaID: Int64) -> Set<Int64> {
+        assignments[mangaID] ?? []
+    }
+
+    func assignCategories(mangaID: Int64, categoryIDs: [Int64]) async throws {
+        assignments[mangaID] = Set(categoryIDs)
+    }
 }
 
 private actor FakeHistoryRepository: HistoryRepository {
