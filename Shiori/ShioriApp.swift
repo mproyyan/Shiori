@@ -1,17 +1,13 @@
-//
-//  ShioriApp.swift
-//  Shiori
-//
-//  Created by Muhammad Pandu Royyan on 21/12/26.
-//
-
 import SwiftUI
 
 @main
 struct ShioriApp: App {
+    @State private var appEnvironment = AppEnvironment()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootTabView()
+                .environment(\.appEnvironment, appEnvironment)
         }
     }
 }
