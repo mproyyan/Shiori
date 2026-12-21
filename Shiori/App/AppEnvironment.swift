@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriJSRuntime
 import ShioriPersistence
 import ShioriReader
 
@@ -16,6 +17,7 @@ final class AppEnvironment {
     let sourceRepository: (any SourceRepository)?
     let pageSourceFactory: any PageSourceFactory
     let pageImagePipeline: PageImagePipeline
+    let jsRuntimeManager: JSRuntimeManager
     let coverCache: CoverCache
     let databaseInitError: String?
     /// Invariant: Shiori ships with zero pre-bundled third-party content sources.
@@ -32,6 +34,7 @@ final class AppEnvironment {
         sourceRepository: (any SourceRepository)? = nil,
         pageSourceFactory: any PageSourceFactory = LocalFixturePageSourceFactory(),
         pageImagePipeline: PageImagePipeline = PageImagePipeline(),
+        jsRuntimeManager: JSRuntimeManager = JSRuntimeManager(),
         coverCache: CoverCache = .shared,
         databaseInitError: String? = nil,
         bundledSourceCount: Int = 0,
@@ -45,6 +48,7 @@ final class AppEnvironment {
         self.sourceRepository = sourceRepository
         self.pageSourceFactory = pageSourceFactory
         self.pageImagePipeline = pageImagePipeline
+        self.jsRuntimeManager = jsRuntimeManager
         self.coverCache = coverCache
         self.databaseInitError = databaseInitError
         self.bundledSourceCount = bundledSourceCount
@@ -87,6 +91,7 @@ final class AppEnvironment {
                     outputDirectory: fixturesDir?.appending(path: "Pages", directoryHint: .isDirectory)
                 ),
                 pageImagePipeline: PageImagePipeline(),
+                jsRuntimeManager: JSRuntimeManager(),
                 coverCache: .shared,
                 databaseInitError: nil,
                 bundledSourceCount: 0,

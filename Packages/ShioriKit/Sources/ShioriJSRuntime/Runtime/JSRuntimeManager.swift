@@ -141,6 +141,18 @@ public actor JSRuntimeManager {
         return (worker.activeDOMDocumentCount, worker.activeDOMElementCount)
     }
 
+    /// Creates a typed API v1.0 `SourceClient` backed by this runtime manager.
+    public func makeClient(
+        for extensionID: String,
+        timeoutSeconds: TimeInterval? = nil
+    ) -> JSExtensionClient {
+        JSExtensionClient(
+            sourceID: extensionID,
+            runtime: self,
+            timeoutSeconds: timeoutSeconds
+        )
+    }
+
     /// Evicts `ready` extensions unused longer than `interval` (defaults to `configuration.idleEvictionSeconds`).
     @discardableResult
     public func evictIdleExtensions(
