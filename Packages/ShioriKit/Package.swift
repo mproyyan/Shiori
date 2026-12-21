@@ -19,6 +19,9 @@ let package = Package(
         .library(name: "ShioriLocalFiles", targets: ["ShioriLocalFiles"]),
         .library(name: "ShioriUI", targets: ["ShioriUI"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0")
+    ],
     targets: [
         .target(
             name: "ShioriCore",
@@ -26,7 +29,10 @@ let package = Package(
         ),
         .target(
             name: "ShioriPersistence",
-            dependencies: ["ShioriCore"]
+            dependencies: [
+                "ShioriCore",
+                .product(name: "GRDB", package: "GRDB.swift")
+            ]
         ),
         .target(
             name: "ShioriReader",
@@ -59,6 +65,10 @@ let package = Package(
         .testTarget(
             name: "ShioriCoreTests",
             dependencies: ["ShioriCore"]
+        ),
+        .testTarget(
+            name: "ShioriPersistenceTests",
+            dependencies: ["ShioriPersistence", "ShioriCore"]
         )
     ]
 )
