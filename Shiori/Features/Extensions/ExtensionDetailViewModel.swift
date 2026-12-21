@@ -17,10 +17,12 @@ final class ExtensionDetailViewModel {
     private(set) var runtimeLogs: [ExtensionLogEntry] = []
     private(set) var persistedLogs: [PersistedExtensionLog] = []
     private(set) var iconURL: URL?
+    private(set) var healthStatus: SourceHealthStatus = .unknown
     private(set) var isWorking = false
     private(set) var didUninstall = false
 
     var isShowingUninstallConfirmation = false
+    var isShowingWebView = false
     var statusBanner: String?
     var errorMessage: String?
 
@@ -30,6 +32,7 @@ final class ExtensionDetailViewModel {
     private let installer: ExtensionInstaller
     private let runtimeManager: JSRuntimeManager
     private let storagePaths: ExtensionStoragePaths
+    private let clientRegistry: SourceClientRegistry?
 
     init(
         extensionID: String,
@@ -38,7 +41,8 @@ final class ExtensionDetailViewModel {
         repoService: ExtensionRepoService,
         installer: ExtensionInstaller,
         runtimeManager: JSRuntimeManager,
-        storagePaths: ExtensionStoragePaths
+        storagePaths: ExtensionStoragePaths,
+        clientRegistry: SourceClientRegistry? = nil
     ) {
         self.extensionID = extensionID
         self.installedRepository = installedRepository
@@ -47,6 +51,7 @@ final class ExtensionDetailViewModel {
         self.installer = installer
         self.runtimeManager = runtimeManager
         self.storagePaths = storagePaths
+        self.clientRegistry = clientRegistry
     }
 
     func load() async {
@@ -67,6 +72,9 @@ final class ExtensionDetailViewModel {
             libraryMangaCount = try await installedRepository.countLibraryManga(forSourceID: extensionID)
             runtimeLogs = await runtimeManager.logs(for: extensionID)
             persistedLogs = try await installedRepository.fetchLogs(extensionID: extensionID, limit: 100)
+            if let clientRegistry {
+                healthStatus = await clientRegistry.healthStatus(for: extensionID)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -140,6 +148,23 @@ final class ExtensionDetailViewModel {
             runtimeLogs: runtimeLogs,
             persistedLogs: persistedLogs
         )
+    }
+
+    func testSource() async {
+        guard let clientRegistry else { return }
+        isWorking = true
+        defer { isWorking = false }
+
+        let result = await clientRegistry.testSource(sourceID: extensionID)
+        healthStatus = await clientRegistry.healthStatus(for: extensionID)
+        switch result {
+        case .success(let count):
+            statusBanner = String(localized: "Source reachable (\(count) popular entries returned).")
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+        persistedLogs = (try? await installedRepository.fetchLogs(extensionID: extensionID, limit: 100)) ?? persistedLogs
+        runtimeLogs = await runtimeManager.logs(for: extensionID)
     }
 
     func dismissError() {

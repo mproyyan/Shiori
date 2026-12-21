@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriExtensions
 
 /// MVVM ViewModel backing the Manga Detail screen and chapter list management.
 @MainActor
@@ -11,6 +12,8 @@ final class MangaDetailViewModel {
     private let chapterRepository: any ChapterRepository
     private let categoryRepository: any CategoryRepository
     private let historyRepository: any HistoryRepository
+    private let sourceClientRegistry: SourceClientRegistry?
+    private let sourceCookieStore: SourceCookieStore?
 
     var manga: Manga?
     var chapters: [Chapter] = []
@@ -24,7 +27,13 @@ final class MangaDetailViewModel {
     var isShowingCategorySheet = false
     var isShowingCoverPreview = false
     var isSynopsisExpanded = false
+    var isRefreshingFromSource = false
+    var refreshBanner: String?
+    var challengeURL: URL?
+    var isSourceDisabled = false
     var errorMessage: String?
+
+    @ObservationIgnored private var didAttemptAutoRefresh = false
 
     @ObservationIgnored private var mangaTask: Task<Void, Never>?
     @ObservationIgnored private var chaptersTask: Task<Void, Never>?
@@ -61,13 +70,17 @@ final class MangaDetailViewModel {
         mangaRepository: any MangaRepository,
         chapterRepository: any ChapterRepository,
         categoryRepository: any CategoryRepository,
-        historyRepository: any HistoryRepository
+        historyRepository: any HistoryRepository,
+        sourceClientRegistry: SourceClientRegistry? = nil,
+        sourceCookieStore: SourceCookieStore? = nil
     ) {
         self.mangaID = mangaID
         self.mangaRepository = mangaRepository
         self.chapterRepository = chapterRepository
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
+        self.sourceClientRegistry = sourceClientRegistry
+        self.sourceCookieStore = sourceCookieStore
     }
 
     func startObserving() {
@@ -216,6 +229,87 @@ final class MangaDetailViewModel {
         guard let chapterID = chapter.id else { return }
         do {
             try await historyRepository.recordRead(mangaID: mangaID, chapterID: chapterID, at: .now)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    var isOnlineSource: Bool {
+        guard let sourceID = manga?.sourceID else { return false }
+        return sourceID != ShioriContract.localSourceID && sourceID != "fixture"
+    }
+
+    func refreshFromSourceIfEmpty() async {
+        guard !didAttemptAutoRefresh,
+              isOnlineSource,
+              chapters.isEmpty,
+              sourceClientRegistry != nil else {
+            return
+        }
+        didAttemptAutoRefresh = true
+        await refreshFromSource()
+    }
+
+    /// Fetches updated metadata and chapters from the owning online extension and merges non-destructively.
+    func refreshFromSource() async {
+        guard let currentManga = manga,
+              let sourceClientRegistry,
+              currentManga.sourceID != ShioriContract.localSourceID,
+              currentManga.sourceID != "fixture",
+              !isRefreshingFromSource else {
+            return
+        }
+
+        isRefreshingFromSource = true
+        isSourceDisabled = false
+        refreshBanner = nil
+        defer { isRefreshingFromSource = false }
+
+        do {
+            let client = try await sourceClientRegistry.client(for: currentManga.sourceID)
+            let details = try await client.getMangaDetails(mangaURL: currentManga.url)
+            let updatedManga = Manga(
+                id: currentManga.id,
+                sourceID: currentManga.sourceID,
+                url: currentManga.url,
+                title: details.title,
+                altTitles: details.altTitles ?? currentManga.altTitles,
+                author: details.author ?? currentManga.author,
+                artist: details.artist ?? currentManga.artist,
+                description: details.description ?? currentManga.description,
+                genres: details.genres ?? currentManga.genres,
+                status: details.status?.domainStatus ?? currentManga.status,
+                thumbnailURL: details.thumbnailURL ?? currentManga.thumbnailURL,
+                isFavorite: currentManga.isFavorite,
+                dateAdded: currentManga.dateAdded,
+                lastUpdated: .now,
+                lastViewedAt: .now,
+                readingModeOverride: currentManga.readingModeOverride,
+                updateStrategy: currentManga.updateStrategy,
+                viewerFlags: currentManga.viewerFlags
+            )
+            _ = try await mangaRepository.upsertManga(updatedManga)
+
+            let remoteChapters = try await client.getChapterList(mangaURL: currentManga.url)
+            let merge = try await chapterRepository.mergeRemoteChapters(
+                mangaID: mangaID,
+                chapters: remoteChapters
+            )
+
+            if merge.insertedCount > 0 {
+                refreshBanner = String(localized: "Added \(merge.insertedCount) new chapter(s).")
+            } else {
+                refreshBanner = String(localized: "Up to date.")
+            }
+        } catch let error as SourceError {
+            switch error {
+            case .sourceDisabled:
+                isSourceDisabled = true
+            case .challengeRequired(let url):
+                challengeURL = url
+            default:
+                errorMessage = error.localizedDescription
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

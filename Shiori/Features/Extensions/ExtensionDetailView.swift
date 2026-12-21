@@ -7,6 +7,7 @@ import UIKit
 /// Extension metadata, controls, changelog, sanitized diagnostic export, and uninstall screen.
 struct ExtensionDetailView: View {
     @State private var viewModel: ExtensionDetailViewModel
+    private let sourceCookieStore: SourceCookieStore?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -16,7 +17,9 @@ struct ExtensionDetailView: View {
         repoService: ExtensionRepoService,
         installer: ExtensionInstaller,
         runtimeManager: JSRuntimeManager,
-        storagePaths: ExtensionStoragePaths
+        storagePaths: ExtensionStoragePaths,
+        clientRegistry: SourceClientRegistry? = nil,
+        sourceCookieStore: SourceCookieStore? = nil
     ) {
         _viewModel = State(
             initialValue: ExtensionDetailViewModel(
@@ -26,9 +29,11 @@ struct ExtensionDetailView: View {
                 repoService: repoService,
                 installer: installer,
                 runtimeManager: runtimeManager,
-                storagePaths: storagePaths
+                storagePaths: storagePaths,
+                clientRegistry: clientRegistry
             )
         )
+        self.sourceCookieStore = sourceCookieStore
     }
 
     var body: some View {
@@ -95,6 +100,19 @@ struct ExtensionDetailView: View {
                 Text("You have \(viewModel.libraryMangaCount) library manga from this source. Your manga and reading history will be kept as \"Missing Extension\".")
             } else {
                 Text("This will remove the extension bundle from this device.")
+            }
+        }
+        .sheet(isPresented: $viewModel.isShowingWebView) {
+            if let base = viewModel.installed?.baseURL,
+               let url = URL(string: base),
+               let cookieStore = sourceCookieStore {
+                ChallengeWebViewSheet(
+                    sourceID: viewModel.extensionID,
+                    initialURL: url,
+                    cookieStore: cookieStore
+                ) {
+                    Task { await viewModel.load() }
+                }
             }
         }
         .alert(
@@ -182,6 +200,17 @@ struct ExtensionDetailView: View {
                 Task { await viewModel.clearSourceData() }
             }
             .disabled(viewModel.isWorking)
+
+            Button("Test Source") {
+                Task { await viewModel.testSource() }
+            }
+            .disabled(viewModel.isWorking || !ext.isEnabled)
+
+            if let base = ext.baseURL, URL(string: base) != nil, sourceCookieStore != nil {
+                Button("Open in WebView") {
+                    viewModel.isShowingWebView = true
+                }
+            }
         }
     }
 
@@ -197,6 +226,7 @@ struct ExtensionDetailView: View {
                 LabeledContent("Base URL", value: baseURL)
             }
             LabeledContent("Library Manga", value: "\(viewModel.libraryMangaCount)")
+            LabeledContent("Health", value: viewModel.healthStatus.rawValue.capitalized)
         }
     }
 

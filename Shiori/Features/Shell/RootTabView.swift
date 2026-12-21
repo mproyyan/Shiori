@@ -97,12 +97,14 @@ struct RootTabView: View {
            let sourceRepo = environment.sourceRepository,
            let installedRepo = environment.installedExtensionRepository,
            let repoService = environment.extensionRepoService,
-           let installer = environment.extensionInstaller {
+           let installer = environment.extensionInstaller,
+           let clientRegistry = environment.sourceClientRegistry {
             BrowseView(
                 sourceRepository: sourceRepo,
                 installedRepository: installedRepo,
                 repoService: repoService,
                 installer: installer,
+                clientRegistry: clientRegistry,
                 onSelectSource: { sourceID in
                     coordinator.push(.sourceCatalog(sourceID: sourceID), in: .browse)
                 },
@@ -111,6 +113,9 @@ struct RootTabView: View {
                 },
                 onOpenRepos: {
                     coordinator.push(.extensionRepos, in: .browse)
+                },
+                onOpenGlobalSearch: {
+                    coordinator.push(.globalSearch(initialQuery: ""), in: .browse)
                 }
             )
         } else {

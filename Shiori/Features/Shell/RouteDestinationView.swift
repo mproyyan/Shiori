@@ -9,18 +9,61 @@ struct RouteDestinationView: View {
     var body: some View {
         switch route {
         case .mangaDetail(let mangaID):
-            if let mangaRepo = environment?.mangaRepository,
-               let chapterRepo = environment?.chapterRepository,
-               let categoryRepo = environment?.categoryRepository,
-               let historyRepo = environment?.historyRepository {
+            if let environment,
+               let mangaRepo = environment.mangaRepository,
+               let chapterRepo = environment.chapterRepository,
+               let categoryRepo = environment.categoryRepository,
+               let historyRepo = environment.historyRepository {
                 MangaDetailView(
                     mangaID: mangaID,
                     mangaRepository: mangaRepo,
                     chapterRepository: chapterRepo,
                     categoryRepository: categoryRepo,
                     historyRepository: historyRepo,
+                    sourceClientRegistry: environment.sourceClientRegistry,
+                    sourceCookieStore: environment.sourceCookieStore,
                     onOpenReader: { mID, chID, initialPage in
                         coordinator?.openReader(mangaID: mID, chapterID: chID, initialPage: initialPage)
+                    }
+                )
+            } else {
+                placeholderView
+            }
+
+        case .sourceCatalog(let sourceID):
+            if let environment,
+               let sourceRepo = environment.sourceRepository,
+               let mangaRepo = environment.mangaRepository,
+               let clientRegistry = environment.sourceClientRegistry {
+                SourceCatalogView(
+                    sourceID: sourceID,
+                    sourceRepository: sourceRepo,
+                    mangaRepository: mangaRepo,
+                    clientRegistry: clientRegistry,
+                    cookieStore: environment.sourceCookieStore,
+                    onSelectManga: { mangaID in
+                        coordinator?.push(.mangaDetail(mangaID: mangaID))
+                    }
+                )
+            } else {
+                placeholderView
+            }
+
+        case .globalSearch(let initialQuery):
+            if let environment,
+               let sourceRepo = environment.sourceRepository,
+               let mangaRepo = environment.mangaRepository,
+               let clientRegistry = environment.sourceClientRegistry {
+                GlobalSearchView(
+                    initialQuery: initialQuery,
+                    sourceRepository: sourceRepo,
+                    mangaRepository: mangaRepo,
+                    clientRegistry: clientRegistry,
+                    onSelectManga: { mangaID in
+                        coordinator?.push(.mangaDetail(mangaID: mangaID))
+                    },
+                    onOpenSource: { sourceID in
+                        coordinator?.push(.sourceCatalog(sourceID: sourceID))
                     }
                 )
             } else {
@@ -60,7 +103,9 @@ struct RouteDestinationView: View {
                     repoService: repoService,
                     installer: installer,
                     runtimeManager: environment.jsRuntimeManager,
-                    storagePaths: environment.extensionStoragePaths
+                    storagePaths: environment.extensionStoragePaths,
+                    clientRegistry: environment.sourceClientRegistry,
+                    sourceCookieStore: environment.sourceCookieStore
                 )
             } else {
                 placeholderView

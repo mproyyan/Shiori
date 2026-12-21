@@ -29,7 +29,7 @@ actor CoverCache {
         try? FileManager.default.createDirectory(at: self.diskDirectory, withIntermediateDirectories: true)
     }
 
-    func image(for urlString: String) async -> UIImage? {
+    func image(for urlString: String, headers: [String: String]? = nil) async -> UIImage? {
         let key = NSString(string: urlString)
         if let cached = memoryCache.object(forKey: key) {
             return cached
@@ -44,13 +44,21 @@ actor CoverCache {
             let diskURL = diskFileURL(for: urlString)
             if let existing = try? Data(contentsOf: diskURL, options: .mappedIfSafe) {
                 rawData = existing
-            } else if let (fetched, response) = try? await session.data(from: url),
-                      let http = response as? HTTPURLResponse,
-                      (200...299).contains(http.statusCode) {
-                try? fetched.write(to: diskURL, options: .atomic)
-                rawData = fetched
             } else {
-                rawData = nil
+                var request = URLRequest(url: url)
+                if let headers {
+                    for (headerKey, value) in headers {
+                        request.setValue(value, forHTTPHeaderField: headerKey)
+                    }
+                }
+                if let (fetched, response) = try? await session.data(for: request),
+                   let http = response as? HTTPURLResponse,
+                   (200...299).contains(http.statusCode) {
+                    try? fetched.write(to: diskURL, options: .atomic)
+                    rawData = fetched
+                } else {
+                    rawData = nil
+                }
             }
         }
 

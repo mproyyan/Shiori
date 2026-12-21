@@ -20,6 +20,11 @@ final class AppEnvironment {
     let installedExtensionRepository: (any InstalledExtensionRepository)?
     let extensionRepoService: ExtensionRepoService?
     let extensionInstaller: ExtensionInstaller?
+    let sourceCookieStore: SourceCookieStore
+    let sourceRateLimiter: PerSourceRateLimiter
+    let sourceHealthTracker: SourceHealthTracker
+    let sourceHTTPSession: SourceHTTPSession
+    let sourceClientRegistry: SourceClientRegistry?
     let extensionStoragePaths: ExtensionStoragePaths
     let pageSourceFactory: any PageSourceFactory
     let pageImagePipeline: PageImagePipeline
@@ -42,6 +47,11 @@ final class AppEnvironment {
         installedExtensionRepository: (any InstalledExtensionRepository)? = nil,
         extensionRepoService: ExtensionRepoService? = nil,
         extensionInstaller: ExtensionInstaller? = nil,
+        sourceCookieStore: SourceCookieStore = SourceCookieStore(),
+        sourceRateLimiter: PerSourceRateLimiter = PerSourceRateLimiter(),
+        sourceHealthTracker: SourceHealthTracker = SourceHealthTracker(),
+        sourceHTTPSession: SourceHTTPSession? = nil,
+        sourceClientRegistry: SourceClientRegistry? = nil,
         extensionStoragePaths: ExtensionStoragePaths = .makeDefault(),
         pageSourceFactory: any PageSourceFactory = LocalFixturePageSourceFactory(),
         pageImagePipeline: PageImagePipeline = PageImagePipeline(),
@@ -61,6 +71,14 @@ final class AppEnvironment {
         self.installedExtensionRepository = installedExtensionRepository
         self.extensionRepoService = extensionRepoService
         self.extensionInstaller = extensionInstaller
+        self.sourceCookieStore = sourceCookieStore
+        self.sourceRateLimiter = sourceRateLimiter
+        self.sourceHealthTracker = sourceHealthTracker
+        self.sourceHTTPSession = sourceHTTPSession ?? SourceHTTPSession(
+            cookieStore: sourceCookieStore,
+            rateLimiter: sourceRateLimiter
+        )
+        self.sourceClientRegistry = sourceClientRegistry
         self.extensionStoragePaths = extensionStoragePaths
         self.pageSourceFactory = pageSourceFactory
         self.pageImagePipeline = pageImagePipeline
@@ -107,8 +125,25 @@ final class AppEnvironment {
                 storagePaths = .makeDefault()
             }
 
+            let cookieStore = useInMemory
+                ? SourceCookieStore(
+                    storageDirectory: FileManager.default.temporaryDirectory
+                        .appending(path: "ShioriUITestCookies-\(UUID().uuidString)", directoryHint: .isDirectory)
+                )
+                : .makeDefault()
+            let rateLimiter = PerSourceRateLimiter()
+            let healthTracker = SourceHealthTracker()
+            let sourceHTTPSession = SourceHTTPSession(
+                cookieStore: cookieStore,
+                rateLimiter: rateLimiter
+            )
             let jsRuntimeManager = JSRuntimeManager(
-                configuration: RuntimeConfiguration(storageDirectory: storagePaths.kvStorageDirectory)
+                configuration: RuntimeConfiguration(
+                    storageDirectory: storagePaths.kvStorageDirectory,
+                    cookieStorageProvider: { sourceID in
+                        cookieStore.cookieStorage(for: sourceID)
+                    }
+                )
             )
             let repoRepository = GRDBExtensionRepoRepository(databaseManager: manager)
             let installedRepository = GRDBInstalledExtensionRepository(databaseManager: manager)
@@ -120,7 +155,22 @@ final class AppEnvironment {
             let installer = ExtensionInstaller(
                 installedRepository: installedRepository,
                 runtimeManager: jsRuntimeManager,
-                storagePaths: storagePaths
+                storagePaths: storagePaths,
+                cookieStore: cookieStore
+            )
+            let clientRegistry = SourceClientRegistry(
+                installer: installer,
+                installedRepository: installedRepository,
+                rateLimiter: rateLimiter,
+                healthTracker: healthTracker
+            )
+            let localPageFactory = LocalFixturePageSourceFactory(
+                outputDirectory: fixturesDir?.appending(path: "Pages", directoryHint: .isDirectory)
+            )
+            let compositePageFactory = CompositePageSourceFactory(
+                localFactory: localPageFactory,
+                clientRegistry: clientRegistry,
+                httpSession: sourceHTTPSession
             )
             let importer = FixtureImporter(databaseManager: manager, fixturesDirectory: fixturesDir)
 
@@ -135,10 +185,13 @@ final class AppEnvironment {
                 installedExtensionRepository: installedRepository,
                 extensionRepoService: repoService,
                 extensionInstaller: installer,
+                sourceCookieStore: cookieStore,
+                sourceRateLimiter: rateLimiter,
+                sourceHealthTracker: healthTracker,
+                sourceHTTPSession: sourceHTTPSession,
+                sourceClientRegistry: clientRegistry,
                 extensionStoragePaths: storagePaths,
-                pageSourceFactory: LocalFixturePageSourceFactory(
-                    outputDirectory: fixturesDir?.appending(path: "Pages", directoryHint: .isDirectory)
-                ),
+                pageSourceFactory: compositePageFactory,
                 pageImagePipeline: PageImagePipeline(),
                 jsRuntimeManager: jsRuntimeManager,
                 coverCache: .shared,

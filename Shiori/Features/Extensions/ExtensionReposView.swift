@@ -139,6 +139,11 @@ struct ExtensionReposView: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .accessibilityIdentifier("repo-url-field")
+
+                    Button("Use Shiori Official Extensions") {
+                        viewModel.newRepoURL = ExtensionDefaults.officialRepositoryURL
+                    }
+                    .accessibilityIdentifier("use-official-repo-button")
                 }
 
                 Section {

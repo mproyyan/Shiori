@@ -6,6 +6,7 @@ struct CoverImageView: View {
     let urlString: String?
     let title: String
     var cornerRadius: Double = DesignTokens.CornerRadius.small
+    var headers: [String: String]? = nil
 
     @Environment(\.appEnvironment) private var environment
     @State private var loadedImage: UIImage?
@@ -40,7 +41,7 @@ struct CoverImageView: View {
             return
         }
         let cache = environment?.coverCache ?? .shared
-        let image = await cache.image(for: urlString)
+        let image = await cache.image(for: urlString, headers: headers)
         guard !Task.isCancelled else { return }
         loadedImage = image
     }

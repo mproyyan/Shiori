@@ -1,9 +1,11 @@
 import ShioriCore
+import ShioriExtensions
 import SwiftUI
 
 /// Full Manga Detail screen featuring metadata header, favorite/category actions, and chapter list management.
 struct MangaDetailView: View {
     @State private var viewModel: MangaDetailViewModel
+    private let sourceCookieStore: SourceCookieStore?
     let onOpenReader: (Int64, Int64, Int?) -> Void
 
     init(
@@ -12,6 +14,8 @@ struct MangaDetailView: View {
         chapterRepository: any ChapterRepository,
         categoryRepository: any CategoryRepository,
         historyRepository: any HistoryRepository,
+        sourceClientRegistry: SourceClientRegistry? = nil,
+        sourceCookieStore: SourceCookieStore? = nil,
         onOpenReader: @escaping (Int64, Int64, Int?) -> Void
     ) {
         _viewModel = State(
@@ -20,9 +24,12 @@ struct MangaDetailView: View {
                 mangaRepository: mangaRepository,
                 chapterRepository: chapterRepository,
                 categoryRepository: categoryRepository,
-                historyRepository: historyRepository
+                historyRepository: historyRepository,
+                sourceClientRegistry: sourceClientRegistry,
+                sourceCookieStore: sourceCookieStore
             )
         )
+        self.sourceCookieStore = sourceCookieStore
         self.onOpenReader = onOpenReader
     }
 
@@ -43,6 +50,27 @@ struct MangaDetailView: View {
                         onToggleSynopsis: { viewModel.isSynopsisExpanded.toggle() }
                     )
                     .listRowSeparator(.hidden)
+                }
+
+                if viewModel.isSourceDisabled {
+                    Section {
+                        Label("Source disabled. Enable this extension to refresh chapters.", systemImage: "pause.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if let banner = viewModel.refreshBanner {
+                    Section {
+                        HStack {
+                            Text(banner)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Dismiss") { viewModel.refreshBanner = nil }
+                                .font(.caption2)
+                        }
+                    }
                 }
 
                 Section("^[\(viewModel.chapters.count) chapter](inflect: true)") {
@@ -113,6 +141,26 @@ struct MangaDetailView: View {
                 title: viewModel.manga?.title ?? ""
             )
         }
+        .sheet(isPresented: Binding(
+            get: { viewModel.challengeURL != nil },
+            set: { if !$0 { viewModel.challengeURL = nil } }
+        )) {
+            if let url = viewModel.challengeURL,
+               let sourceID = viewModel.manga?.sourceID,
+               let cookieStore = sourceCookieStore {
+                ChallengeWebViewSheet(
+                    sourceID: sourceID,
+                    initialURL: url,
+                    cookieStore: cookieStore
+                ) {
+                    viewModel.challengeURL = nil
+                    Task { await viewModel.refreshFromSource() }
+                }
+            }
+        }
+        .refreshable {
+            await viewModel.refreshFromSource()
+        }
         .alert(
             "Error",
             isPresented: Binding(
@@ -126,6 +174,9 @@ struct MangaDetailView: View {
         }
         .task {
             viewModel.startObserving()
+        }
+        .task(id: viewModel.manga?.id) {
+            await viewModel.refreshFromSourceIfEmpty()
         }
         .onDisappear {
             viewModel.stopObserving()
