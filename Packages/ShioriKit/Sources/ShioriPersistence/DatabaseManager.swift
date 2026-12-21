@@ -15,6 +15,7 @@ public final class DatabaseManager: Sendable {
     public static func makeMigrator() -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
         DatabaseMigrationV1.register(in: &migrator)
+        DatabaseMigrationV3Extensions.register(in: &migrator)
         return migrator
     }
 
