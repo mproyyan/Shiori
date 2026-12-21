@@ -1,20 +1,94 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriPersistence
 
 /// Root dependency container injected via SwiftUI environment.
 @MainActor
 @Observable
 final class AppEnvironment {
     let settingsStore: any AppSettingsStore
+    let mangaRepository: (any MangaRepository)?
+    let chapterRepository: (any ChapterRepository)?
+    let categoryRepository: (any CategoryRepository)?
+    let historyRepository: (any HistoryRepository)?
+    let sourceRepository: (any SourceRepository)?
+    let coverCache: CoverCache
+    let databaseInitError: String?
     /// Invariant: Shiori ships with zero pre-bundled third-party content sources.
     let bundledSourceCount: Int
 
+    private let fixtureImportAction: (@Sendable () async throws -> Int)?
+
     init(
         settingsStore: any AppSettingsStore = UserDefaultsSettingsStore(),
-        bundledSourceCount: Int = 0
+        mangaRepository: (any MangaRepository)? = nil,
+        chapterRepository: (any ChapterRepository)? = nil,
+        categoryRepository: (any CategoryRepository)? = nil,
+        historyRepository: (any HistoryRepository)? = nil,
+        sourceRepository: (any SourceRepository)? = nil,
+        coverCache: CoverCache = .shared,
+        databaseInitError: String? = nil,
+        bundledSourceCount: Int = 0,
+        fixtureImportAction: (@Sendable () async throws -> Int)? = nil
     ) {
         self.settingsStore = settingsStore
+        self.mangaRepository = mangaRepository
+        self.chapterRepository = chapterRepository
+        self.categoryRepository = categoryRepository
+        self.historyRepository = historyRepository
+        self.sourceRepository = sourceRepository
+        self.coverCache = coverCache
+        self.databaseInitError = databaseInitError
         self.bundledSourceCount = bundledSourceCount
+        self.fixtureImportAction = fixtureImportAction
+    }
+
+    func importSampleLibrary() async throws -> Int {
+        guard let fixtureImportAction else { return 0 }
+        return try await fixtureImportAction()
+    }
+
+    /// Creates the live production environment backed by GRDB/SQLite (or in-memory when `-ui-testing-in-memory` is passed).
+    static func makeLive(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppEnvironment {
+        let useInMemory = arguments.contains("-ui-testing-in-memory")
+        let settingsStore: any AppSettingsStore
+        if useInMemory, let testDefaults = UserDefaults(suiteName: "com.mproyyan.Shiori.uitesting") {
+            testDefaults.removePersistentDomain(forName: "com.mproyyan.Shiori.uitesting")
+            settingsStore = UserDefaultsSettingsStore(userDefaults: testDefaults)
+        } else {
+            settingsStore = UserDefaultsSettingsStore()
+        }
+
+        do {
+            let manager = try useInMemory
+                ? DatabaseManager.makeInMemory()
+                : DatabaseManager.makeOnDisk()
+            let fixturesDir = useInMemory
+                ? FileManager.default.temporaryDirectory.appending(path: "ShioriUITestFixtures-\(UUID().uuidString)")
+                : nil
+            let importer = FixtureImporter(databaseManager: manager, fixturesDirectory: fixturesDir)
+
+            return AppEnvironment(
+                settingsStore: settingsStore,
+                mangaRepository: GRDBMangaRepository(databaseManager: manager),
+                chapterRepository: GRDBChapterRepository(databaseManager: manager),
+                categoryRepository: GRDBCategoryRepository(databaseManager: manager),
+                historyRepository: GRDBHistoryRepository(databaseManager: manager),
+                sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                coverCache: .shared,
+                databaseInitError: nil,
+                bundledSourceCount: 0,
+                fixtureImportAction: {
+                    try await importer.importSampleLibrary()
+                }
+            )
+        } catch {
+            return AppEnvironment(
+                settingsStore: settingsStore,
+                databaseInitError: error.localizedDescription,
+                bundledSourceCount: 0
+            )
+        }
     }
 }
