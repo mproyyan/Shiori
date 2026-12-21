@@ -20,7 +20,8 @@ let package = Package(
         .library(name: "ShioriUI", targets: ["ShioriUI"])
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0")
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
+        .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.15.0")
     ],
     targets: [
         .target(
@@ -44,7 +45,10 @@ let package = Package(
         ),
         .target(
             name: "ShioriJSRuntime",
-            dependencies: ["ShioriCore"]
+            dependencies: [
+                "ShioriCore",
+                .product(name: "SwiftSoup", package: "SwiftSoup")
+            ]
         ),
         .target(
             name: "ShioriExtensions",
@@ -73,6 +77,10 @@ let package = Package(
         .testTarget(
             name: "ShioriReaderTests",
             dependencies: ["ShioriReader", "ShioriCore"]
+        ),
+        .testTarget(
+            name: "ShioriJSRuntimeTests",
+            dependencies: ["ShioriJSRuntime", "ShioriCore"]
         )
     ]
 )
