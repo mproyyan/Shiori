@@ -7,28 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A625277230D90076009D77F5 /* milestone.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277130D90076009D77F5 /* milestone.md */; };
-		A625277330D90076009D77F5 /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = A625277030D90076009D77F5 /* .gitignore */; };
-		A625278A30D909B2009D77F5 /* milestone-05-extension-ecosystem.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278430D909B2009D77F5 /* milestone-05-extension-ecosystem.md */; };
-		A625278B30D909B2009D77F5 /* milestone-09-polish-and-release.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277D30D909B2009D77F5 /* milestone-09-polish-and-release.md */; };
-		A625278C30D909B2009D77F5 /* milestone-01-core-manga-library.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278030D909B2009D77F5 /* milestone-01-core-manga-library.md */; };
-		A625278D30D909B2009D77F5 /* milestone-04-js-extension-runtime.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277830D909B2009D77F5 /* milestone-04-js-extension-runtime.md */; };
-		A625278E30D909B2009D77F5 /* milestone-02-native-manga-reader.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278130D909B2009D77F5 /* milestone-02-native-manga-reader.md */; };
-		A625278F30D909B2009D77F5 /* milestone-02-native-manga-reader.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277630D909B2009D77F5 /* milestone-02-native-manga-reader.md */; };
-		A625279030D909B2009D77F5 /* milestone-00-project-foundation.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277F30D909B2009D77F5 /* milestone-00-project-foundation.md */; };
-		A625279130D909B2009D77F5 /* milestone-03-download-manager.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277730D909B2009D77F5 /* milestone-03-download-manager.md */; };
-		A625279230D909B2009D77F5 /* milestone-03-download-manager.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278230D909B2009D77F5 /* milestone-03-download-manager.md */; };
-		A625279330D909B2009D77F5 /* milestone-07-backup-tracking-sync.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278630D909B2009D77F5 /* milestone-07-backup-tracking-sync.md */; };
-		A625279430D909B2009D77F5 /* milestone-07-backup-tracking-sync.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277B30D909B2009D77F5 /* milestone-07-backup-tracking-sync.md */; };
-		A625279530D909B2009D77F5 /* milestone-04-js-extension-runtime.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278330D909B2009D77F5 /* milestone-04-js-extension-runtime.md */; };
-		A625279630D909B2009D77F5 /* milestone-05-extension-ecosystem.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277930D909B2009D77F5 /* milestone-05-extension-ecosystem.md */; };
-		A625279730D909B2009D77F5 /* milestone-01-core-manga-library.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277530D909B2009D77F5 /* milestone-01-core-manga-library.md */; };
-		A625279830D909B2009D77F5 /* milestone-09-polish-and-release.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278830D909B2009D77F5 /* milestone-09-polish-and-release.md */; };
-		A625279930D909B2009D77F5 /* milestone-08-local-files-support.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278730D909B2009D77F5 /* milestone-08-local-files-support.md */; };
-		A625279A30D909B2009D77F5 /* milestone-00-project-foundation.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277430D909B2009D77F5 /* milestone-00-project-foundation.md */; };
-		A625279B30D909B2009D77F5 /* milestone-08-local-files-support.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277C30D909B2009D77F5 /* milestone-08-local-files-support.md */; };
-		A625279C30D909B2009D77F5 /* milestone-06-online-manga-integration.md in Resources */ = {isa = PBXBuildFile; fileRef = A625277A30D909B2009D77F5 /* milestone-06-online-manga-integration.md */; };
-		A625279D30D909B2009D77F5 /* milestone-06-online-manga-integration.md in Resources */ = {isa = PBXBuildFile; fileRef = A625278530D909B2009D77F5 /* milestone-06-online-manga-integration.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -282,28 +260,6 @@
 		A625274630D8FFC4009D77F5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
-				A625278A30D909B2009D77F5 /* milestone-05-extension-ecosystem.md in Resources */,
-				A625278B30D909B2009D77F5 /* milestone-09-polish-and-release.md in Resources */,
-				A625278C30D909B2009D77F5 /* milestone-01-core-manga-library.md in Resources */,
-				A625278D30D909B2009D77F5 /* milestone-04-js-extension-runtime.md in Resources */,
-				A625278E30D909B2009D77F5 /* milestone-02-native-manga-reader.md in Resources */,
-				A625278F30D909B2009D77F5 /* milestone-02-native-manga-reader.md in Resources */,
-				A625279030D909B2009D77F5 /* milestone-00-project-foundation.md in Resources */,
-				A625279130D909B2009D77F5 /* milestone-03-download-manager.md in Resources */,
-				A625279230D909B2009D77F5 /* milestone-03-download-manager.md in Resources */,
-				A625279330D909B2009D77F5 /* milestone-07-backup-tracking-sync.md in Resources */,
-				A625279430D909B2009D77F5 /* milestone-07-backup-tracking-sync.md in Resources */,
-				A625279530D909B2009D77F5 /* milestone-04-js-extension-runtime.md in Resources */,
-				A625279630D909B2009D77F5 /* milestone-05-extension-ecosystem.md in Resources */,
-				A625279730D909B2009D77F5 /* milestone-01-core-manga-library.md in Resources */,
-				A625279830D909B2009D77F5 /* milestone-09-polish-and-release.md in Resources */,
-				A625279930D909B2009D77F5 /* milestone-08-local-files-support.md in Resources */,
-				A625279A30D909B2009D77F5 /* milestone-00-project-foundation.md in Resources */,
-				A625279B30D909B2009D77F5 /* milestone-08-local-files-support.md in Resources */,
-				A625279C30D909B2009D77F5 /* milestone-06-online-manga-integration.md in Resources */,
-				A625279D30D909B2009D77F5 /* milestone-06-online-manga-integration.md in Resources */,
-				A625277230D90076009D77F5 /* milestone.md in Resources */,
-				A625277330D90076009D77F5 /* .gitignore in Resources */,
 			);
 		};
 		A625275330D8FFC5009D77F5 /* Resources */ = {
@@ -403,7 +359,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -461,7 +417,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -498,7 +454,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -530,7 +486,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -543,7 +499,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = L6M39L4GV8;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mproyyan.ShioriTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -551,7 +507,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Shiori.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Shiori";
 			};
@@ -565,7 +521,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = L6M39L4GV8;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mproyyan.ShioriTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -573,7 +529,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Shiori.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Shiori";
 			};
@@ -593,7 +549,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Shiori;
 			};
@@ -613,7 +569,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Shiori;
 			};
