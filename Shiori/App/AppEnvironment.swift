@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import ShioriCore
 import ShioriPersistence
+import ShioriReader
 
 /// Root dependency container injected via SwiftUI environment.
 @MainActor
@@ -13,6 +14,8 @@ final class AppEnvironment {
     let categoryRepository: (any CategoryRepository)?
     let historyRepository: (any HistoryRepository)?
     let sourceRepository: (any SourceRepository)?
+    let pageSourceFactory: any PageSourceFactory
+    let pageImagePipeline: PageImagePipeline
     let coverCache: CoverCache
     let databaseInitError: String?
     /// Invariant: Shiori ships with zero pre-bundled third-party content sources.
@@ -27,6 +30,8 @@ final class AppEnvironment {
         categoryRepository: (any CategoryRepository)? = nil,
         historyRepository: (any HistoryRepository)? = nil,
         sourceRepository: (any SourceRepository)? = nil,
+        pageSourceFactory: any PageSourceFactory = LocalFixturePageSourceFactory(),
+        pageImagePipeline: PageImagePipeline = PageImagePipeline(),
         coverCache: CoverCache = .shared,
         databaseInitError: String? = nil,
         bundledSourceCount: Int = 0,
@@ -38,6 +43,8 @@ final class AppEnvironment {
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
         self.sourceRepository = sourceRepository
+        self.pageSourceFactory = pageSourceFactory
+        self.pageImagePipeline = pageImagePipeline
         self.coverCache = coverCache
         self.databaseInitError = databaseInitError
         self.bundledSourceCount = bundledSourceCount
@@ -76,6 +83,10 @@ final class AppEnvironment {
                 categoryRepository: GRDBCategoryRepository(databaseManager: manager),
                 historyRepository: GRDBHistoryRepository(databaseManager: manager),
                 sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                pageSourceFactory: LocalFixturePageSourceFactory(
+                    outputDirectory: fixturesDir?.appending(path: "Pages", directoryHint: .isDirectory)
+                ),
+                pageImagePipeline: PageImagePipeline(),
                 coverCache: .shared,
                 databaseInitError: nil,
                 bundledSourceCount: 0,

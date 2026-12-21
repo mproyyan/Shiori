@@ -52,7 +52,24 @@ struct RootTabView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .environment(coordinator)
-        .fullScreenCover(item: $coordinator.activeReaderItem, content: ReaderPlaceholderView.init)
+        .fullScreenCover(item: $coordinator.activeReaderItem) { item in
+            if let environment,
+               let mangaRepo = environment.mangaRepository,
+               let chapterRepo = environment.chapterRepository,
+               let historyRepo = environment.historyRepository {
+                ReaderContainerView(
+                    item: item,
+                    mangaRepository: mangaRepo,
+                    chapterRepository: chapterRepo,
+                    historyRepository: historyRepo,
+                    settingsStore: environment.settingsStore,
+                    pageSourceFactory: environment.pageSourceFactory,
+                    pageImagePipeline: environment.pageImagePipeline
+                )
+            } else {
+                ReaderPlaceholderView(item: item)
+            }
+        }
     }
 
     @ViewBuilder
