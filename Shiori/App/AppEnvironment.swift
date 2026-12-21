@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriExtensions
 import ShioriJSRuntime
 import ShioriPersistence
 import ShioriReader
@@ -15,6 +16,11 @@ final class AppEnvironment {
     let categoryRepository: (any CategoryRepository)?
     let historyRepository: (any HistoryRepository)?
     let sourceRepository: (any SourceRepository)?
+    let extensionRepoRepository: (any ExtensionRepoRepository)?
+    let installedExtensionRepository: (any InstalledExtensionRepository)?
+    let extensionRepoService: ExtensionRepoService?
+    let extensionInstaller: ExtensionInstaller?
+    let extensionStoragePaths: ExtensionStoragePaths
     let pageSourceFactory: any PageSourceFactory
     let pageImagePipeline: PageImagePipeline
     let jsRuntimeManager: JSRuntimeManager
@@ -32,6 +38,11 @@ final class AppEnvironment {
         categoryRepository: (any CategoryRepository)? = nil,
         historyRepository: (any HistoryRepository)? = nil,
         sourceRepository: (any SourceRepository)? = nil,
+        extensionRepoRepository: (any ExtensionRepoRepository)? = nil,
+        installedExtensionRepository: (any InstalledExtensionRepository)? = nil,
+        extensionRepoService: ExtensionRepoService? = nil,
+        extensionInstaller: ExtensionInstaller? = nil,
+        extensionStoragePaths: ExtensionStoragePaths = .makeDefault(),
         pageSourceFactory: any PageSourceFactory = LocalFixturePageSourceFactory(),
         pageImagePipeline: PageImagePipeline = PageImagePipeline(),
         jsRuntimeManager: JSRuntimeManager = JSRuntimeManager(),
@@ -46,6 +57,11 @@ final class AppEnvironment {
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
         self.sourceRepository = sourceRepository
+        self.extensionRepoRepository = extensionRepoRepository
+        self.installedExtensionRepository = installedExtensionRepository
+        self.extensionRepoService = extensionRepoService
+        self.extensionInstaller = extensionInstaller
+        self.extensionStoragePaths = extensionStoragePaths
         self.pageSourceFactory = pageSourceFactory
         self.pageImagePipeline = pageImagePipeline
         self.jsRuntimeManager = jsRuntimeManager
@@ -78,6 +94,34 @@ final class AppEnvironment {
             let fixturesDir = useInMemory
                 ? FileManager.default.temporaryDirectory.appending(path: "ShioriUITestFixtures-\(UUID().uuidString)")
                 : nil
+            let storagePaths: ExtensionStoragePaths
+            if useInMemory {
+                let root = FileManager.default.temporaryDirectory
+                    .appending(path: "ShioriUITestExtensions-\(UUID().uuidString)", directoryHint: .isDirectory)
+                storagePaths = ExtensionStoragePaths(
+                    extensionsRoot: root.appending(path: "Extensions", directoryHint: .isDirectory),
+                    indexCacheDirectory: root.appending(path: "IndexCache", directoryHint: .isDirectory),
+                    kvStorageDirectory: root.appending(path: "Storage", directoryHint: .isDirectory)
+                )
+            } else {
+                storagePaths = .makeDefault()
+            }
+
+            let jsRuntimeManager = JSRuntimeManager(
+                configuration: RuntimeConfiguration(storageDirectory: storagePaths.kvStorageDirectory)
+            )
+            let repoRepository = GRDBExtensionRepoRepository(databaseManager: manager)
+            let installedRepository = GRDBInstalledExtensionRepository(databaseManager: manager)
+            let repoService = ExtensionRepoService(
+                repoRepository: repoRepository,
+                installedRepository: installedRepository,
+                storagePaths: storagePaths
+            )
+            let installer = ExtensionInstaller(
+                installedRepository: installedRepository,
+                runtimeManager: jsRuntimeManager,
+                storagePaths: storagePaths
+            )
             let importer = FixtureImporter(databaseManager: manager, fixturesDirectory: fixturesDir)
 
             return AppEnvironment(
@@ -87,11 +131,16 @@ final class AppEnvironment {
                 categoryRepository: GRDBCategoryRepository(databaseManager: manager),
                 historyRepository: GRDBHistoryRepository(databaseManager: manager),
                 sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                extensionRepoRepository: repoRepository,
+                installedExtensionRepository: installedRepository,
+                extensionRepoService: repoService,
+                extensionInstaller: installer,
+                extensionStoragePaths: storagePaths,
                 pageSourceFactory: LocalFixturePageSourceFactory(
                     outputDirectory: fixturesDir?.appending(path: "Pages", directoryHint: .isDirectory)
                 ),
                 pageImagePipeline: PageImagePipeline(),
-                jsRuntimeManager: JSRuntimeManager(),
+                jsRuntimeManager: jsRuntimeManager,
                 coverCache: .shared,
                 databaseInitError: nil,
                 bundledSourceCount: 0,

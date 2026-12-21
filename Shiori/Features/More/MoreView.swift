@@ -32,6 +32,15 @@ struct MoreView: View {
                 .disabled(viewModel.isImporting)
             }
 
+            Section("Extensions") {
+                Button {
+                    onNavigate(.extensionRepos)
+                } label: {
+                    Label("Extension Repositories", systemImage: "shippingbox")
+                        .foregroundStyle(.primary)
+                }
+            }
+
             Section("Upcoming Milestones") {
                 Label("Downloads", systemImage: "arrow.down.circle")
                     .foregroundStyle(.secondary)

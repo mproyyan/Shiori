@@ -33,7 +33,7 @@ struct RootTabView: View {
 
             Tab(AppTab.browse.title, systemImage: AppTab.browse.systemImage, value: AppTab.browse) {
                 NavigationStack(path: $coordinator.browsePath) {
-                    TabPlaceholderView(tab: .browse)
+                    browseRoot
                         .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
                 }
             }
@@ -88,6 +88,33 @@ struct RootTabView: View {
             )
         } else {
             TabPlaceholderView(tab: .library)
+        }
+    }
+
+    @ViewBuilder
+    private var browseRoot: some View {
+        if let environment,
+           let sourceRepo = environment.sourceRepository,
+           let installedRepo = environment.installedExtensionRepository,
+           let repoService = environment.extensionRepoService,
+           let installer = environment.extensionInstaller {
+            BrowseView(
+                sourceRepository: sourceRepo,
+                installedRepository: installedRepo,
+                repoService: repoService,
+                installer: installer,
+                onSelectSource: { sourceID in
+                    coordinator.push(.sourceCatalog(sourceID: sourceID), in: .browse)
+                },
+                onSelectExtension: { extensionID in
+                    coordinator.push(.extensionDetail(extensionID: extensionID), in: .browse)
+                },
+                onOpenRepos: {
+                    coordinator.push(.extensionRepos, in: .browse)
+                }
+            )
+        } else {
+            TabPlaceholderView(tab: .browse)
         }
     }
 

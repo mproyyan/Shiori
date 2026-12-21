@@ -34,6 +34,38 @@ struct RouteDestinationView: View {
                 placeholderView
             }
 
+        case .extensionRepos:
+            if let repoRepository = environment?.extensionRepoRepository,
+               let repoService = environment?.extensionRepoService,
+               let installer = environment?.extensionInstaller {
+                ExtensionReposView(
+                    repoRepository: repoRepository,
+                    repoService: repoService,
+                    installer: installer
+                )
+            } else {
+                placeholderView
+            }
+
+        case .extensionDetail(let extensionID):
+            if let environment,
+               let installedRepo = environment.installedExtensionRepository,
+               let repoRepository = environment.extensionRepoRepository,
+               let repoService = environment.extensionRepoService,
+               let installer = environment.extensionInstaller {
+                ExtensionDetailView(
+                    extensionID: extensionID,
+                    installedRepository: installedRepo,
+                    repoRepository: repoRepository,
+                    repoService: repoService,
+                    installer: installer,
+                    runtimeManager: environment.jsRuntimeManager,
+                    storagePaths: environment.extensionStoragePaths
+                )
+            } else {
+                placeholderView
+            }
+
         default:
             placeholderView
         }
