@@ -9,6 +9,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
     public var storageSafetyReserveBytes: Int64
     public var readerSettings: ReaderSettings
     public var syncSettings: SyncSettings
+    public var downloadSettings: DownloadSettings
 
     public init(
         defaultReadingMode: ReadingMode = .rightToLeft,
@@ -17,7 +18,8 @@ public struct AppSettings: Sendable, Equatable, Codable {
         showNSFWExtensions: Bool = false,
         storageSafetyReserveBytes: Int64 = 500 * 1024 * 1024,
         readerSettings: ReaderSettings = ReaderSettings(),
-        syncSettings: SyncSettings = SyncSettings()
+        syncSettings: SyncSettings = SyncSettings(),
+        downloadSettings: DownloadSettings = DownloadSettings()
     ) {
         self.defaultReadingMode = defaultReadingMode
         self.libraryDisplayMode = libraryDisplayMode
@@ -26,6 +28,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
         self.storageSafetyReserveBytes = storageSafetyReserveBytes
         self.readerSettings = readerSettings
         self.syncSettings = syncSettings
+        self.downloadSettings = downloadSettings
     }
 
     public init(from decoder: Decoder) throws {
@@ -37,5 +40,6 @@ public struct AppSettings: Sendable, Equatable, Codable {
         self.storageSafetyReserveBytes = try container.decodeIfPresent(Int64.self, forKey: .storageSafetyReserveBytes) ?? (500 * 1024 * 1024)
         self.readerSettings = try container.decodeIfPresent(ReaderSettings.self, forKey: .readerSettings) ?? ReaderSettings()
         self.syncSettings = try container.decodeIfPresent(SyncSettings.self, forKey: .syncSettings) ?? SyncSettings()
+        self.downloadSettings = try container.decodeIfPresent(DownloadSettings.self, forKey: .downloadSettings) ?? DownloadSettings()
     }
 }
