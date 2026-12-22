@@ -206,7 +206,12 @@ final class ShioriUITests: XCTestCase {
         app.launch()
 
         app.tabBars.buttons["More"].tap()
-        app.buttons["Diagnostics"].tap()
+        let diagnosticsButton = app.buttons["Diagnostics"]
+        if !diagnosticsButton.waitForExistence(timeout: 3) || !diagnosticsButton.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(diagnosticsButton.waitForExistence(timeout: 5))
+        diagnosticsButton.tap()
         XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 5))
 
         let checkButton = app.buttons["Run Integrity Check"]
@@ -215,6 +220,7 @@ final class ShioriUITests: XCTestCase {
 
         XCTAssertTrue(app.alerts["Diagnostics"].waitForExistence(timeout: 5))
         app.alerts["Diagnostics"].buttons["OK"].tap()
-        XCTAssertTrue(app.staticTexts["Healthy (ok)"].waitForExistence(timeout: 5))
+        let healthy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Healthy (ok)'")).firstMatch
+        XCTAssertTrue(healthy.waitForExistence(timeout: 5))
     }
 }

@@ -118,7 +118,7 @@ final class DiagnosticsCollector: NSObject, CrashReporter, @unchecked Sendable {
         var result = text
         let secretPatterns: [(String, String)] = [
             (#"(?i)bearer\s+[a-z0-9\-._~+/]+=*"#, "Bearer [REDACTED]"),
-            (#"(?i)(cookie|set-cookie)\s*:\s*[^\r\n;]+"#, "$1: [REDACTED]"),
+            (#"(?i)(cookie|set-cookie)\s*:\s*[^;\r\n\s]+(?:\s*;\s*[^;\r\n\s]+)*"#, "$1: [REDACTED]"),
             (#"(?i)(access_token|refresh_token|session_token|password|authorization)\s*([=:])\s*"?[^&\s",;]+"?"#, "$1$2[REDACTED]")
         ]
         for (pattern, replacement) in secretPatterns {

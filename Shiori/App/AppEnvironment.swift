@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import ShioriCore
 import ShioriDownloads
 import ShioriExtensions

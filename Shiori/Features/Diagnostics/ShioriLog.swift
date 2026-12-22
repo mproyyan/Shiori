@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 
 /// Structured `OSLog` subsystems and `OSSignposter` intervals for local diagnostics and Instruments profiling.
-enum ShioriLog {
+nonisolated enum ShioriLog {
     private static let subsystemPrefix = "com.mproyyan.Shiori"
 
     static let db = Logger(subsystem: "\(subsystemPrefix).db", category: "persistence")
