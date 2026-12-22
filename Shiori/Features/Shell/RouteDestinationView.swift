@@ -24,6 +24,8 @@ struct RouteDestinationView: View {
                     sourceCookieStore: environment.sourceCookieStore,
                     trackerRepository: environment.trackerRepository,
                     trackerSyncCoordinator: environment.trackerSyncCoordinator,
+                    downloadRepository: environment.downloadRepository,
+                    downloadCoordinator: environment.downloadCoordinator,
                     onOpenReader: { mID, chID, initialPage in
                         coordinator?.openReader(mangaID: mID, chapterID: chID, initialPage: initialPage)
                     }
@@ -113,6 +115,37 @@ struct RouteDestinationView: View {
                 TrackingSettingsView(
                     trackerRepository: trackerRepo,
                     coordinator: trackerCoordinator,
+                    settingsStore: environment.settingsStore
+                )
+            } else {
+                placeholderView
+            }
+
+        case .downloadQueue:
+            if let environment,
+               let downloadRepo = environment.downloadRepository,
+               let downloadCoordinator = environment.downloadCoordinator {
+                DownloadsQueueView(
+                    downloadRepository: downloadRepo,
+                    downloadCoordinator: downloadCoordinator,
+                    settingsStore: environment.settingsStore,
+                    onOpenStorage: {
+                        coordinator?.push(.downloadStorage)
+                    }
+                )
+            } else {
+                placeholderView
+            }
+
+        case .downloadStorage:
+            if let environment,
+               let downloadRepo = environment.downloadRepository,
+               let downloadCoordinator = environment.downloadCoordinator {
+                DownloadStorageView(
+                    downloadRepository: downloadRepo,
+                    downloadCoordinator: downloadCoordinator,
+                    fileStore: environment.downloadFileStore,
+                    storageGuard: environment.storageGuard,
                     settingsStore: environment.settingsStore
                 )
             } else {

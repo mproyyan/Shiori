@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriDownloads
 import ShioriExtensions
 import ShioriSync
 
@@ -16,9 +17,12 @@ final class MangaDetailViewModel {
     private let sourceClientRegistry: SourceClientRegistry?
     private let sourceCookieStore: SourceCookieStore?
     private let trackerSyncCoordinator: TrackerSyncCoordinator?
+    private let downloadRepository: (any DownloadRepository)?
+    private let downloadCoordinator: DownloadCoordinator?
 
     var manga: Manga?
     var chapters: [Chapter] = []
+    var queueByChapterID: [Int64: DownloadQueueItem] = [:]
     var categories: [ShioriCore.Category] = []
     var assignedCategoryIDs: Set<Int64> = []
     var chapterFilter = ChapterFilter()
@@ -40,6 +44,7 @@ final class MangaDetailViewModel {
 
     @ObservationIgnored private var mangaTask: Task<Void, Never>?
     @ObservationIgnored private var chaptersTask: Task<Void, Never>?
+    @ObservationIgnored private var queueTask: Task<Void, Never>?
     @ObservationIgnored private var categoriesTask: Task<Void, Never>?
     @ObservationIgnored private var assignedTask: Task<Void, Never>?
 
@@ -76,7 +81,9 @@ final class MangaDetailViewModel {
         historyRepository: any HistoryRepository,
         sourceClientRegistry: SourceClientRegistry? = nil,
         sourceCookieStore: SourceCookieStore? = nil,
-        trackerSyncCoordinator: TrackerSyncCoordinator? = nil
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
+        downloadRepository: (any DownloadRepository)? = nil,
+        downloadCoordinator: DownloadCoordinator? = nil
     ) {
         self.mangaID = mangaID
         self.mangaRepository = mangaRepository
@@ -86,6 +93,8 @@ final class MangaDetailViewModel {
         self.sourceClientRegistry = sourceClientRegistry
         self.sourceCookieStore = sourceCookieStore
         self.trackerSyncCoordinator = trackerSyncCoordinator
+        self.downloadRepository = downloadRepository
+        self.downloadCoordinator = downloadCoordinator
     }
 
     func startObserving() {
@@ -131,12 +140,29 @@ final class MangaDetailViewModel {
             }
         }
 
+        if let downloadRepository {
+            queueTask?.cancel()
+            queueTask = Task {
+                do {
+                    for try await batch in downloadRepository.observeQueueForManga(mangaID: mangaID) {
+                        guard !Task.isCancelled else { return }
+                        queueByChapterID = Dictionary(uniqueKeysWithValues: batch.map { ($0.chapterID, $0) })
+                    }
+                } catch is CancellationError {
+                    return
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
+        }
+
         restartChapterObservation()
     }
 
     func stopObserving() {
         mangaTask?.cancel()
         chaptersTask?.cancel()
+        queueTask?.cancel()
         categoriesTask?.cancel()
         assignedTask?.cancel()
     }
@@ -179,7 +205,114 @@ final class MangaDetailViewModel {
             try await chapterRepository.setRead(chapterIDs: [id], isRead: isRead)
             if isRead {
                 await trackerSyncCoordinator?.onChapterCompleted(mangaID: mangaID, chapterNumber: chapter.chapterNumber)
+                if let sourceID = manga?.sourceID {
+                    await downloadCoordinator?.handleChapterMarkedRead(sourceID: sourceID, mangaID: mangaID, chapterID: id)
+                }
             }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Downloads
+
+    var canDownload: Bool {
+        downloadCoordinator != nil
+    }
+
+    func handleDownloadAction(for chapter: Chapter) async {
+        guard let id = chapter.id else { return }
+        if chapter.isDownloaded {
+            await deleteDownload(chapter)
+            return
+        }
+        if let item = queueByChapterID[id] {
+            switch item.state {
+            case .queued, .fetchingPages, .downloading:
+                await pauseDownload(chapter)
+            case .paused:
+                await resumeDownload(chapter)
+            case .failed:
+                await retryDownload(chapter)
+            case .completed:
+                await deleteDownload(chapter)
+            }
+            return
+        }
+        await downloadChapter(chapter)
+    }
+
+    func downloadChapter(_ chapter: Chapter) async {
+        guard let id = chapter.id, let downloadCoordinator else { return }
+        do {
+            try await downloadCoordinator.enqueue(chapterIDs: [id])
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func pauseDownload(_ chapter: Chapter) async {
+        guard let id = chapter.id, let downloadCoordinator else { return }
+        await downloadCoordinator.pause(chapterID: id)
+    }
+
+    func resumeDownload(_ chapter: Chapter) async {
+        guard let id = chapter.id, let downloadCoordinator else { return }
+        await downloadCoordinator.resume(chapterID: id)
+    }
+
+    func retryDownload(_ chapter: Chapter) async {
+        guard let id = chapter.id, let downloadCoordinator else { return }
+        await downloadCoordinator.retry(chapterID: id)
+    }
+
+    func cancelDownload(_ chapter: Chapter) async {
+        guard let id = chapter.id, let downloadCoordinator else { return }
+        await downloadCoordinator.cancel(chapterID: id)
+    }
+
+    func deleteDownload(_ chapter: Chapter) async {
+        guard let id = chapter.id, let sourceID = manga?.sourceID, let downloadCoordinator else { return }
+        do {
+            try await downloadCoordinator.deleteDownloadedChapter(
+                sourceID: sourceID,
+                mangaID: mangaID,
+                chapterID: id
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func downloadSelected() async {
+        guard let downloadCoordinator else { return }
+        let ids = Array(selectedChapterIDs)
+        guard !ids.isEmpty else { return }
+        do {
+            try await downloadCoordinator.enqueue(chapterIDs: ids)
+            selectedChapterIDs.removeAll()
+            isEditingSelection = false
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func downloadNextUnread(count: Int?) async {
+        guard let downloadCoordinator else { return }
+        let unreadOrdered = chapters
+            .filter { !$0.isRead && !$0.isDownloaded }
+            .sorted {
+                if $0.chapterNumber >= 0 && $1.chapterNumber >= 0 && $0.chapterNumber != $1.chapterNumber {
+                    return $0.chapterNumber < $1.chapterNumber
+                }
+                return $0.sourceOrder < $1.sourceOrder
+            }
+        let target = count.map { Array(unreadOrdered.prefix($0)) } ?? unreadOrdered
+        let ids = target.compactMap(\.id)
+        guard !ids.isEmpty else { return }
+        do {
+            try await downloadCoordinator.enqueue(chapterIDs: ids)
+            refreshBanner = String(localized: "Queued \(ids.count) chapter(s) for download.")
         } catch {
             errorMessage = error.localizedDescription
         }

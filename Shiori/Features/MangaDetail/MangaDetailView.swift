@@ -1,4 +1,5 @@
 import ShioriCore
+import ShioriDownloads
 import ShioriExtensions
 import ShioriSync
 import SwiftUI
@@ -21,6 +22,8 @@ struct MangaDetailView: View {
         sourceCookieStore: SourceCookieStore? = nil,
         trackerRepository: (any TrackerRepository)? = nil,
         trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
+        downloadRepository: (any DownloadRepository)? = nil,
+        downloadCoordinator: DownloadCoordinator? = nil,
         onOpenReader: @escaping (Int64, Int64, Int?) -> Void
     ) {
         _viewModel = State(
@@ -32,7 +35,9 @@ struct MangaDetailView: View {
                 historyRepository: historyRepository,
                 sourceClientRegistry: sourceClientRegistry,
                 sourceCookieStore: sourceCookieStore,
-                trackerSyncCoordinator: trackerSyncCoordinator
+                trackerSyncCoordinator: trackerSyncCoordinator,
+                downloadRepository: downloadRepository,
+                downloadCoordinator: downloadCoordinator
             )
         )
         self.sourceCookieStore = sourceCookieStore
@@ -107,6 +112,19 @@ struct MangaDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if viewModel.canDownload {
+                    Menu("Download", systemImage: "arrow.down.circle") {
+                        Button("Download Next 5 Unread") {
+                            Task { await viewModel.downloadNextUnread(count: 5) }
+                        }
+                        Button("Download Next 10 Unread") {
+                            Task { await viewModel.downloadNextUnread(count: 10) }
+                        }
+                        Button("Download All Unread") {
+                            Task { await viewModel.downloadNextUnread(count: nil) }
+                        }
+                    }
+                }
                 if trackerRepository != nil && trackerSyncCoordinator != nil {
                     Button("Track", systemImage: "arrow.triangle.2.circlepath") {
                         viewModel.isShowingTrackingSheet = true
@@ -125,6 +143,11 @@ struct MangaDetailView: View {
 
             if viewModel.isEditingSelection && !viewModel.selectedChapterIDs.isEmpty {
                 ToolbarItemGroup(placement: .bottomBar) {
+                    if viewModel.canDownload {
+                        Button("Download") {
+                            Task { await viewModel.downloadSelected() }
+                        }
+                    }
                     Button("Read") {
                         Task { await viewModel.markSelectedRead(true) }
                     }
@@ -215,7 +238,13 @@ struct MangaDetailView: View {
                     Image(systemName: viewModel.selectedChapterIDs.contains(id) ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(.tint)
                 }
-                ChapterRowView(chapter: chapter)
+                ChapterRowView(
+                    chapter: chapter,
+                    queueItem: chapter.id.flatMap { viewModel.queueByChapterID[$0] },
+                    onDownloadAction: viewModel.canDownload ? {
+                        Task { await viewModel.handleDownloadAction(for: chapter) }
+                    } : nil
+                )
             }
         }
         .buttonStyle(.plain)

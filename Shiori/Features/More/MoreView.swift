@@ -41,6 +41,20 @@ struct MoreView: View {
 
             Section("Data & Sync") {
                 Button {
+                    onNavigate(.downloadQueue)
+                } label: {
+                    Label("Downloads", systemImage: "arrow.down.circle")
+                        .foregroundStyle(.primary)
+                }
+
+                Button {
+                    onNavigate(.downloadStorage)
+                } label: {
+                    Label("Download Storage", systemImage: "internaldrive")
+                        .foregroundStyle(.primary)
+                }
+
+                Button {
                     onNavigate(.backupSettings)
                 } label: {
                     Label("Backup & Restore", systemImage: "externaldrive")
@@ -65,8 +79,6 @@ struct MoreView: View {
             }
 
             Section("Upcoming Milestones") {
-                Label("Downloads", systemImage: "arrow.down.circle")
-                    .foregroundStyle(.secondary)
                 Label("Local Files", systemImage: "doc.zipper")
                     .foregroundStyle(.secondary)
                 Label("Diagnostics", systemImage: "stethoscope")

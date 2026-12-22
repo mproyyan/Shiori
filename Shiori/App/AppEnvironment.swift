@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriDownloads
 import ShioriExtensions
 import ShioriJSRuntime
 import ShioriPersistence
@@ -17,6 +18,10 @@ final class AppEnvironment {
     let categoryRepository: (any CategoryRepository)?
     let historyRepository: (any HistoryRepository)?
     let sourceRepository: (any SourceRepository)?
+    let downloadRepository: (any DownloadRepository)?
+    let downloadFileStore: DownloadFileStore
+    let storageGuard: StorageGuard
+    let downloadCoordinator: DownloadCoordinator?
     let trackerRepository: (any TrackerRepository)?
     let trackerTokenStore: any TrackerTokenStore
     let backupService: BackupService?
@@ -49,6 +54,10 @@ final class AppEnvironment {
         categoryRepository: (any CategoryRepository)? = nil,
         historyRepository: (any HistoryRepository)? = nil,
         sourceRepository: (any SourceRepository)? = nil,
+        downloadRepository: (any DownloadRepository)? = nil,
+        downloadFileStore: DownloadFileStore = DownloadFileStore(),
+        storageGuard: StorageGuard = StorageGuard(),
+        downloadCoordinator: DownloadCoordinator? = nil,
         trackerRepository: (any TrackerRepository)? = nil,
         trackerTokenStore: any TrackerTokenStore = InMemoryTrackerTokenStore(),
         backupService: BackupService? = nil,
@@ -78,6 +87,10 @@ final class AppEnvironment {
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
         self.sourceRepository = sourceRepository
+        self.downloadRepository = downloadRepository
+        self.downloadFileStore = downloadFileStore
+        self.storageGuard = storageGuard
+        self.downloadCoordinator = downloadCoordinator
         self.trackerRepository = trackerRepository
         self.trackerTokenStore = trackerTokenStore
         self.backupService = backupService
@@ -188,6 +201,32 @@ final class AppEnvironment {
                 clientRegistry: clientRegistry,
                 httpSession: sourceHTTPSession
             )
+            let downloadDir = useInMemory
+                ? FileManager.default.temporaryDirectory
+                    .appending(path: "ShioriUITestDownloads-\(UUID().uuidString)", directoryHint: .isDirectory)
+                : nil
+            let downloadFileStore = DownloadFileStore(rootDirectory: downloadDir)
+            let storageGuard = StorageGuard()
+            let downloadRepo = GRDBDownloadRepository(databaseManager: manager)
+            let networkMonitor: any DownloadNetworkMonitoring = useInMemory
+                ? StaticDownloadNetworkMonitor(initialStatus: .wifi)
+                : SystemDownloadNetworkMonitor()
+            let offlineFirstPageFactory = OfflineFirstPageSourceFactory(
+                fallbackFactory: compositePageFactory,
+                fileStore: downloadFileStore
+            )
+            let downloadCoordinator = DownloadCoordinator(
+                downloadRepository: downloadRepo,
+                fileStore: downloadFileStore,
+                pageSourceFactory: compositePageFactory,
+                settingsStore: settingsStore,
+                storageGuard: storageGuard,
+                networkMonitor: networkMonitor
+            )
+            Task {
+                await downloadCoordinator.start()
+            }
+
             let chapterRepo = GRDBChapterRepository(databaseManager: manager)
             let trackerRepo = GRDBTrackerRepository(databaseManager: manager)
             let tokenStore: any TrackerTokenStore = useInMemory
@@ -234,6 +273,10 @@ final class AppEnvironment {
                 categoryRepository: GRDBCategoryRepository(databaseManager: manager),
                 historyRepository: GRDBHistoryRepository(databaseManager: manager),
                 sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                downloadRepository: downloadRepo,
+                downloadFileStore: downloadFileStore,
+                storageGuard: storageGuard,
+                downloadCoordinator: downloadCoordinator,
                 trackerRepository: trackerRepo,
                 trackerTokenStore: tokenStore,
                 backupService: backupService,
@@ -249,7 +292,7 @@ final class AppEnvironment {
                 sourceHTTPSession: sourceHTTPSession,
                 sourceClientRegistry: clientRegistry,
                 extensionStoragePaths: storagePaths,
-                pageSourceFactory: compositePageFactory,
+                pageSourceFactory: offlineFirstPageFactory,
                 pageImagePipeline: PageImagePipeline(),
                 jsRuntimeManager: jsRuntimeManager,
                 coverCache: .shared,

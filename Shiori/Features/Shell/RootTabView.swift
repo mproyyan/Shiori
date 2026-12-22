@@ -65,7 +65,8 @@ struct RootTabView: View {
                     settingsStore: environment.settingsStore,
                     pageSourceFactory: environment.pageSourceFactory,
                     pageImagePipeline: environment.pageImagePipeline,
-                    trackerSyncCoordinator: environment.trackerSyncCoordinator
+                    trackerSyncCoordinator: environment.trackerSyncCoordinator,
+                    downloadCoordinator: environment.downloadCoordinator
                 )
             } else {
                 ReaderPlaceholderView(item: item)

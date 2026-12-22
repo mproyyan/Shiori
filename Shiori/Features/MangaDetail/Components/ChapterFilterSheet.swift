@@ -34,6 +34,14 @@ struct ChapterFilterSheet: View {
                             viewModel.updateFilter(updated)
                         }
                     ))
+                    Toggle("Downloaded Only", isOn: Binding(
+                        get: { viewModel.chapterFilter.downloadedOnly },
+                        set: { value in
+                            var updated = viewModel.chapterFilter
+                            updated.downloadedOnly = value
+                            viewModel.updateFilter(updated)
+                        }
+                    ))
                 }
 
                 Section("Sort") {

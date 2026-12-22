@@ -5,6 +5,8 @@ import SwiftUI
 /// Stateless chapter row displaying title/number, scanlator, upload date, partial progress, and state icons.
 struct ChapterRowView: View {
     let chapter: Chapter
+    var queueItem: DownloadQueueItem? = nil
+    var onDownloadAction: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.small) {
@@ -41,11 +43,62 @@ struct ChapterRowView: View {
 
             Spacer(minLength: 0)
 
+            if let onDownloadAction {
+                Button(action: onDownloadAction) {
+                    downloadIndicator
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(downloadAccessibilityLabel)
+            }
+
             Image(systemName: chapter.isRead ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(chapter.isRead ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
                 .accessibilityLabel(chapter.isRead ? "Read" : "Unread")
         }
         .frame(minHeight: DesignTokens.Layout.minimumTapTarget)
+    }
+
+    @ViewBuilder
+    private var downloadIndicator: some View {
+        if chapter.isDownloaded {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(.green)
+        } else if let item = queueItem {
+            switch item.state {
+            case .queued:
+                Image(systemName: "clock.arrow.circlepath")
+                    .foregroundStyle(.secondary)
+            case .fetchingPages, .downloading:
+                ProgressView()
+                    .controlSize(.small)
+            case .paused:
+                Image(systemName: "pause.circle.fill")
+                    .foregroundStyle(.orange)
+            case .failed:
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+            case .completed:
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundStyle(.green)
+            }
+        } else {
+            Image(systemName: "arrow.down.circle")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var downloadAccessibilityLabel: String {
+        if chapter.isDownloaded { return "Downloaded" }
+        guard let item = queueItem else { return "Download chapter" }
+        return switch item.state {
+        case .queued: "Queued for download"
+        case .fetchingPages: "Fetching pages"
+        case .downloading: "Downloading \(item.downloadedPages) of \(item.totalPages)"
+        case .paused: "Paused download"
+        case .failed: "Retry failed download"
+        case .completed: "Downloaded"
+        }
     }
 
     private var displayTitle: String {

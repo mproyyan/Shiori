@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShioriCore
+import ShioriDownloads
 import ShioriReader
 import ShioriSync
 
@@ -18,6 +19,7 @@ final class ReaderViewModel {
     private let settingsStore: any AppSettingsStore
     private let pageSourceFactory: any PageSourceFactory
     private let trackerSyncCoordinator: TrackerSyncCoordinator?
+    private let downloadCoordinator: DownloadCoordinator?
     let pageImagePipeline: PageImagePipeline
 
     var manga: Manga?
@@ -79,7 +81,8 @@ final class ReaderViewModel {
         settingsStore: any AppSettingsStore,
         pageSourceFactory: any PageSourceFactory,
         pageImagePipeline: PageImagePipeline,
-        trackerSyncCoordinator: TrackerSyncCoordinator? = nil
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
+        downloadCoordinator: DownloadCoordinator? = nil
     ) {
         self.mangaID = mangaID
         self.initialChapterID = chapterID
@@ -91,6 +94,7 @@ final class ReaderViewModel {
         self.pageSourceFactory = pageSourceFactory
         self.pageImagePipeline = pageImagePipeline
         self.trackerSyncCoordinator = trackerSyncCoordinator
+        self.downloadCoordinator = downloadCoordinator
         self.settings = settingsStore.loadSettings().readerSettings
     }
 
@@ -270,7 +274,19 @@ final class ReaderViewModel {
     func cleanup() {
         progressSaveTask?.cancel()
         let pipeline = pageImagePipeline
-        Task { await pipeline.cancelAllPreloads() }
+        let closingChapter = currentChapter
+        let sourceID = manga?.sourceID
+        let coordinator = downloadCoordinator
+        let mID = mangaID
+        Task {
+            await pipeline.cancelAllPreloads()
+            if let chapterID = closingChapter?.id {
+                await coordinator?.markReaderChapterInactive(chapterID)
+                if closingChapter?.isRead == true, let sourceID {
+                    await coordinator?.handleChapterMarkedRead(sourceID: sourceID, mangaID: mID, chapterID: chapterID)
+                }
+            }
+        }
     }
 
     func dismissError() {
@@ -279,10 +295,21 @@ final class ReaderViewModel {
 
     private func transition(to target: Chapter) async {
         await flushProgress()
+        let previousChapter = currentChapter
         isLoading = true
         errorMessage = nil
         do {
             try await activateChapter(target, explicitPage: 0)
+            if let previousID = previousChapter?.id {
+                await downloadCoordinator?.markReaderChapterInactive(previousID)
+                if previousChapter?.isRead == true, let sourceID = manga?.sourceID {
+                    await downloadCoordinator?.handleChapterMarkedRead(
+                        sourceID: sourceID,
+                        mangaID: mangaID,
+                        chapterID: previousID
+                    )
+                }
+            }
             hapticsTrigger += 1
         } catch {
             errorMessage = error.localizedDescription
@@ -294,6 +321,9 @@ final class ReaderViewModel {
         guard let manga else { return }
         let source = try await pageSourceFactory.makePageSource(for: manga, chapter: chapter)
         let loadedPages = try await source.loadPages()
+        if let chapterID = chapter.id {
+            await downloadCoordinator?.markReaderChapterActive(chapterID)
+        }
 
         let startPage: Int
         if let explicitPage {
