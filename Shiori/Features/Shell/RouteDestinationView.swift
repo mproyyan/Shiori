@@ -67,6 +67,7 @@ struct RouteDestinationView: View {
                     sourceRepository: sourceRepo,
                     mangaRepository: mangaRepo,
                     clientRegistry: clientRegistry,
+                    cookieStore: environment.sourceCookieStore,
                     onSelectManga: { mangaID in
                         coordinator?.push(.mangaDetail(mangaID: mangaID))
                     },
@@ -106,6 +107,7 @@ struct RouteDestinationView: View {
                     sourceRepository: sourceRepo,
                     clientRegistry: clientRegistry,
                     migrationService: migrationService,
+                    cookieStore: environment.sourceCookieStore,
                     onOpenMigratedManga: { targetID in
                         coordinator?.push(.mangaDetail(mangaID: targetID))
                     }

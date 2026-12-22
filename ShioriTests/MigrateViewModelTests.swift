@@ -131,4 +131,89 @@ struct MigrateViewModelTests {
         #expect(result.matchedChaptersCount == 1)
         #expect(try await mangaRepo.fetchManga(id: srcID)?.isFavorite == false)
     }
+
+    @Test("Preserves exact challenged search URL and recovers on retry")
+    func preservesChallengeURLAndRetries() async throws {
+        let challengedURL = URL(string: "https://comick.live/api/search?q=Lantern")!
+
+        final class ChallengeOnceClient: SourceClient, @unchecked Sendable {
+            let sourceID = "en.cf"
+            let challengedURL: URL
+            private let lock = NSLock()
+            private var attempts = 0
+
+            init(challengedURL: URL) { self.challengedURL = challengedURL }
+
+            func getPopularManga(page: Int) async throws -> MangaPageDTO { .init(entries: [], hasNextPage: false) }
+            func getLatestUpdates(page: Int) async throws -> MangaPageDTO { .init(entries: [], hasNextPage: false) }
+            private func nextAttempt() -> Int {
+                lock.lock()
+                defer { lock.unlock() }
+                attempts += 1
+                return attempts
+            }
+
+            func searchManga(query: String, page: Int, filters: [FilterValue]) async throws -> MangaPageDTO {
+                if nextAttempt() == 1 {
+                    throw SourceError.challengeRequired(url: challengedURL)
+                }
+                return .init(
+                    entries: [RemoteMangaDTO(url: "/cf/match", title: "\(query) Match")],
+                    hasNextPage: false
+                )
+            }
+            func getFilterList() async throws -> [FilterDefinition] { [] }
+            func getMangaDetails(mangaURL: String) async throws -> RemoteMangaDTO { .init(url: mangaURL, title: "Match") }
+            func getChapterList(mangaURL: String) async throws -> [RemoteChapterDTO] { [] }
+            func getPageList(chapterURL: String) async throws -> [RemotePageDTO] { [] }
+            func getImageRequest(page: RemotePageDTO) async throws -> ImageRequestDTO { .init(url: "", headers: [:]) }
+        }
+
+        let db = try DatabaseManager.makeInMemory()
+        let sourceRepo = GRDBSourceRepository(databaseManager: db)
+        let mangaRepo = GRDBMangaRepository(databaseManager: db)
+        let chapterRepo = GRDBChapterRepository(databaseManager: db)
+        let migrationRepo = GRDBMigrationRepository(databaseManager: db)
+
+        try await sourceRepo.upsertSource(MangaSource(id: "mihon.555", name: "Mihon Old", lang: "en", isEnabled: false))
+        try await sourceRepo.upsertSource(MangaSource(id: "en.cf", name: "CF Source", lang: "en", baseURL: "https://comick.live", isEnabled: true))
+        let srcManga = try await mangaRepo.upsertManga(
+            Manga(sourceID: "mihon.555", url: "/old/cf", title: "Lantern", isFavorite: true)
+        )
+        let srcID = try #require(srcManga.id)
+        let client = ChallengeOnceClient(challengedURL: challengedURL)
+
+        let service = MangaMigrationService(
+            migrationRepository: migrationRepo,
+            mangaRepository: mangaRepo,
+            chapterRepository: chapterRepo,
+            clientProvider: { _ in client }
+        )
+        let searchVM = MigrateSearchViewModel(
+            sourceMangaID: srcID,
+            mangaRepository: mangaRepo,
+            sourceRepository: sourceRepo,
+            clientProvider: { _ in client },
+            migrationService: service
+        )
+
+        await searchVM.loadAndSearch()
+        for _ in 0..<40 {
+            if !searchVM.isSearching { break }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+
+        guard case .failed(.challengeRequired(let url)) = searchVM.rowStates["en.cf"] else {
+            Issue.record("Expected challengeRequired failure for en.cf")
+            return
+        }
+        #expect(url == challengedURL)
+
+        await searchVM.retry(sourceID: "en.cf")
+        guard case .results(let entries) = searchVM.rowStates["en.cf"] else {
+            Issue.record("Expected results after retry for en.cf")
+            return
+        }
+        #expect(entries.first?.title == "Lantern Match")
+    }
 }

@@ -5,6 +5,8 @@ import SwiftUI
 /// Multi-source global search streaming independent horizontal carousels per source.
 struct GlobalSearchView: View {
     @State private var viewModel: GlobalSearchViewModel
+    @State private var activeChallenge: ChallengeWebViewSheet.Request?
+    private let cookieStore: SourceCookieStore?
     let onSelectManga: (Int64) -> Void
     let onOpenSource: (String) -> Void
 
@@ -13,6 +15,7 @@ struct GlobalSearchView: View {
         sourceRepository: any SourceRepository,
         mangaRepository: any MangaRepository,
         clientRegistry: SourceClientRegistry,
+        cookieStore: SourceCookieStore? = nil,
         onSelectManga: @escaping (Int64) -> Void,
         onOpenSource: @escaping (String) -> Void
     ) {
@@ -24,6 +27,7 @@ struct GlobalSearchView: View {
                 clientRegistry: clientRegistry
             )
         )
+        self.cookieStore = cookieStore
         self.onSelectManga = onSelectManga
         self.onOpenSource = onOpenSource
     }
@@ -71,6 +75,18 @@ struct GlobalSearchView: View {
         .onDisappear {
             viewModel.cancelSearch()
         }
+        .sheet(item: $activeChallenge) { challenge in
+            if let cookieStore {
+                ChallengeWebViewSheet(
+                    sourceID: challenge.sourceID,
+                    initialURL: challenge.url,
+                    cookieStore: cookieStore
+                ) {
+                    activeChallenge = nil
+                    Task { await viewModel.retry(sourceID: challenge.sourceID) }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -117,16 +133,30 @@ struct GlobalSearchView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .failed(let error):
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(error.localizedDescription)
                     .font(.caption)
                     .foregroundStyle(.orange)
-                Spacer()
-                Button("Retry") {
-                    Task { await viewModel.retry(sourceID: source.id) }
+                HStack(spacing: 8) {
+                    Button("Retry") {
+                        Task { await viewModel.retry(sourceID: source.id) }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    if case .challengeRequired(let url) = error,
+                       cookieStore != nil,
+                       let challengeURL = url ?? source.baseURL.flatMap(URL.init(string:)) {
+                        Button("Verify in WebView") {
+                            activeChallenge = ChallengeWebViewSheet.Request(
+                                sourceID: source.id,
+                                url: challengeURL
+                            )
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
         case nil:
             Text("Enter a search query to begin.")

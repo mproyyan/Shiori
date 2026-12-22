@@ -7,7 +7,9 @@ import SwiftUI
 /// Multi-extension horizontal search screen letting users pick a target source entry to map/migrate onto.
 struct MigrateSearchView: View {
     @State private var viewModel: MigrateSearchViewModel
+    @State private var activeChallenge: ChallengeWebViewSheet.Request?
     @Environment(\.dismiss) private var dismiss
+    private let cookieStore: SourceCookieStore?
     let onOpenMigratedManga: (Int64) -> Void
 
     init(
@@ -16,6 +18,7 @@ struct MigrateSearchView: View {
         sourceRepository: any SourceRepository,
         clientRegistry: SourceClientRegistry,
         migrationService: MangaMigrationService,
+        cookieStore: SourceCookieStore? = nil,
         onOpenMigratedManga: @escaping (Int64) -> Void
     ) {
         _viewModel = State(
@@ -27,6 +30,7 @@ struct MigrateSearchView: View {
                 migrationService: migrationService
             )
         )
+        self.cookieStore = cookieStore
         self.onOpenMigratedManga = onOpenMigratedManga
     }
 
@@ -80,6 +84,18 @@ struct MigrateSearchView: View {
         }
         .sheet(item: $viewModel.pendingTarget) { target in
             confirmationSheet(for: target)
+        }
+        .sheet(item: $activeChallenge) { challenge in
+            if let cookieStore {
+                ChallengeWebViewSheet(
+                    sourceID: challenge.sourceID,
+                    initialURL: challenge.url,
+                    cookieStore: cookieStore
+                ) {
+                    activeChallenge = nil
+                    Task { await viewModel.retry(sourceID: challenge.sourceID) }
+                }
+            }
         }
         .alert(
             "Migration Complete",
@@ -151,16 +167,30 @@ struct MigrateSearchView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .failed(let error):
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(error.localizedDescription)
                     .font(.caption)
                     .foregroundStyle(.orange)
-                Spacer()
-                Button("Retry") {
-                    Task { await viewModel.retry(sourceID: source.id) }
+                HStack(spacing: 8) {
+                    Button("Retry") {
+                        Task { await viewModel.retry(sourceID: source.id) }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    if case .challengeRequired(let url) = error,
+                       cookieStore != nil,
+                       let challengeURL = url ?? source.baseURL.flatMap(URL.init(string:)) {
+                        Button("Verify in WebView") {
+                            activeChallenge = ChallengeWebViewSheet.Request(
+                                sourceID: source.id,
+                                url: challengeURL
+                            )
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
         case nil:
             Text("Enter a search query to begin.")
