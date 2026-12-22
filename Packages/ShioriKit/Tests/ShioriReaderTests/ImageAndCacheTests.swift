@@ -1,5 +1,8 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 @testable import ShioriCore
 @testable import ShioriReader
 
@@ -63,5 +66,75 @@ struct ImageAndCacheTests {
         #expect(await cache.read(key: k1) == nil)
         #expect(await cache.read(key: k2) != nil)
         #expect(await cache.read(key: k3) != nil)
+    }
+
+    @Test("decodeForWebtoon preserves native width on tall strips and slices into bounded bands")
+    func webtoonVerticalSlicing() throws {
+        // 1. Tall strip (800 x 6200): must keep 800px width across 4 slices totaling 6200px height.
+        let tallPNG = try Self.makeSyntheticPNG(width: 800, height: 6200)
+        let tallSlices = ImageDecoder.decodeForWebtoon(
+            from: tallPNG,
+            targetMaxWidthPixels: 2048,
+            sliceHeightPixels: 2048
+        )
+        #expect(tallSlices.count == 4)
+        #expect(tallSlices.map(\.height) == [2048, 2048, 2048, 56])
+        #expect(tallSlices.allSatisfy { $0.width == 800 })
+        #expect(tallSlices.reduce(0) { $0 + $1.height } == 6200)
+
+        // Contrast with thumbnail decode, which severely shrinks width.
+        let shrunkThumb = try #require(ImageDecoder.decodeThumbnail(from: tallPNG, maxPixelSize: 3200))
+        #expect(shrunkThumb.width < 500)
+
+        // 2. Wide tall strip (3000 x 4500) with targetMaxWidthPixels 1500 -> downscales width to 1500 and slices.
+        let widePNG = try Self.makeSyntheticPNG(width: 3000, height: 4500)
+        let wideSlices = ImageDecoder.decodeForWebtoon(
+            from: widePNG,
+            targetMaxWidthPixels: 1500,
+            sliceHeightPixels: 1024
+        )
+        #expect(wideSlices.count > 1)
+        #expect(wideSlices.allSatisfy { $0.width <= 1500 && $0.height <= 1024 })
+        let totalWideHeight = wideSlices.reduce(0) { $0 + $1.height }
+        #expect((2240...2260).contains(totalWideHeight))
+
+        // 3. Normal page (1000 x 1480) stays as a single unsliced image at full resolution.
+        let normalPNG = try Self.makeSyntheticPNG(width: 1000, height: 1480)
+        let normalSlices = ImageDecoder.decodeForWebtoon(
+            from: normalPNG,
+            targetMaxWidthPixels: 2048,
+            sliceHeightPixels: 2048
+        )
+        #expect(normalSlices.count == 1)
+        #expect(normalSlices[0].width == 1000)
+        #expect(normalSlices[0].height == 1480)
+    }
+
+    private static func makeSyntheticPNG(width: Int, height: Int) throws -> Data {
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        let ctx = try #require(CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        ))
+        ctx.setFillColor(red: 0.15, green: 0.35, blue: 0.75, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let image = try #require(ctx.makeImage())
+
+        let data = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(
+            data as CFMutableData,
+            UTType.png.identifier as CFString,
+            1,
+            nil
+        ))
+        CGImageDestinationAddImage(dest, image, nil)
+        #expect(CGImageDestinationFinalize(dest))
+        return data as Data
     }
 }
