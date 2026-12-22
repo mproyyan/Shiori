@@ -29,20 +29,23 @@ public final class DownloadBackgroundTaskManager: Sendable {
         try? BGTaskScheduler.shared.submit(request)
     }
 
+    private struct TaskBox: @unchecked Sendable {
+        let task: BGProcessingTask
+    }
+
     private func handle(_ task: BGProcessingTask) {
+        let coordinator = self.coordinator
+        let box = TaskBox(task: task)
         let worker = Task {
             await coordinator.start()
             await coordinator.resumeAll()
+            box.task.setTaskCompleted(success: !Task.isCancelled)
         }
         task.expirationHandler = {
             worker.cancel()
             Task {
-                await self.coordinator.pauseAll(reason: .userPaused)
+                await coordinator.pauseAll(reason: .userPaused)
             }
-        }
-        Task {
-            await worker.value
-            task.setTaskCompleted(success: true)
         }
     }
 }

@@ -193,8 +193,9 @@ struct DownloadEngineTests {
         }
         #expect(finished)
 
+        let mangaID = try #require(manga.id)
         let committed = try #require(
-            fileStore.committedDirectoryIfValid(sourceID: manga.sourceID, mangaID: try #require(manga.id), chapterID: chID)
+            fileStore.committedDirectoryIfValid(sourceID: manga.sourceID, mangaID: mangaID, chapterID: chID)
         )
         let manifest = try fileStore.readManifest(in: committed)
         #expect(manifest.pages.count == 4)

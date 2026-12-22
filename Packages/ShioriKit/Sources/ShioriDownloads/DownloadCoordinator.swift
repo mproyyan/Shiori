@@ -117,7 +117,7 @@ public actor DownloadCoordinator {
 
         networkObservationTask = Task { [weak self] in
             guard let self else { return }
-            let stream = await self.networkMonitor.statusUpdates()
+            let stream = self.networkMonitor.statusUpdates()
             for await status in stream {
                 if Task.isCancelled { break }
                 await self.applyNetworkStatus(status)
@@ -422,7 +422,8 @@ public actor DownloadCoordinator {
             activeSourceByChapter[item.chapterID] = item.sourceID
 
             let task = Task { [weak self] in
-                await self?.runChapterDownload(item: item)
+                guard let self else { return }
+                await self.runChapterDownload(item: item)
             }
             activeChapterTasks[item.chapterID] = task
         }
@@ -674,7 +675,8 @@ public actor DownloadCoordinator {
         if let srcError = lastError as? SourceError {
             switch srcError {
             case .httpStatus(let code, let message):
-                throw DownloadError.sourceFailure(code: "http_\(code)", message: "HTTP \(code): \(message)")
+                let detail = message ?? HTTPURLResponse.localizedString(forStatusCode: code)
+                throw DownloadError.sourceFailure(code: "http_\(code)", message: "HTTP \(code): \(detail)")
             case .rateLimited:
                 throw DownloadError.sourceFailure(code: "http_429", message: "Rate limited by source.")
             case .invalidImageData:

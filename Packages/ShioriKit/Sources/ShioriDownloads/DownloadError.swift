@@ -33,30 +33,30 @@ public enum DownloadError: Error, Sendable, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .chapterNotFound(let id):
-            "Chapter \(id) was not found."
+            return "Chapter \(id) was not found."
         case .emptyPageList:
-            "Source returned no pages for this chapter."
+            return "Source returned no pages for this chapter."
         case .missingPage(let index):
-            "Downloaded page \(index + 1) is missing from disk."
+            return "Downloaded page \(index + 1) is missing from disk."
         case .invalidImageData(let index):
-            "Page \(index + 1) did not contain a valid image."
+            return "Page \(index + 1) did not contain a valid image."
         case .insufficientStorage(let available, let required):
             let formatter = ByteCountFormatter()
             formatter.allowedUnits = [.useMB, .useGB]
             formatter.countStyle = .file
             return "Insufficient storage (\(formatter.string(fromByteCount: available)) free; \(formatter.string(fromByteCount: required)) reserved)."
         case .chapterInUseByReader:
-            "Close this chapter in the reader before deleting its downloaded files."
+            return "Close this chapter in the reader before deleting its downloaded files."
         case .manifestCorrupted(let detail):
-            "Downloaded chapter manifest is unreadable: \(detail)"
+            return "Downloaded chapter manifest is unreadable: \(detail)"
         case .networkUnavailable:
-            "No internet connection is available."
+            return "No internet connection is available."
         case .cellularRestricted:
-            "Downloads are restricted to Wi-Fi."
+            return "Downloads are restricted to Wi-Fi."
         case .cancelled:
-            "Download was cancelled."
+            return "Download was cancelled."
         case .sourceFailure(_, let message):
-            message
+            return message
         }
     }
 }
