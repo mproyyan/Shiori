@@ -1,0 +1,31 @@
+included:
+  - Shiori
+  - ShioriTests
+  - ShioriUITests
+  - Packages/ShioriKit/Sources
+  - Packages/ShioriKit/Tests
+
+excluded:
+  - Packages/ShioriKit/.build
+  - Packages/ShioriKit/.swiftpm
+  - PRD
+  - TDD
+
+disabled_rules:
+  - trailing_comma
+  - line_length
+  - identifier_name
+  - function_body_length
+  - type_body_length
+  - file_length
+  - cyclomatic_complexity
+  - nesting
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - first_where
+  - sorted_imports
+
+force_cast: warning
+force_try: warning

@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify & Publish Release
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run ShioriKit test suite
+        run: swift test --package-path Packages/ShioriKit
+      - name: Build Release (unsigned simulator verification)
+        run: |
+          xcodebuild build \
+            -project Shiori.xcodeproj \
+            -scheme Shiori \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
