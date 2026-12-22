@@ -123,6 +123,7 @@ struct RootTabView: View {
     private var browseRoot: some View {
         if let environment,
            let sourceRepo = environment.sourceRepository,
+           let mangaRepo = environment.mangaRepository,
            let installedRepo = environment.installedExtensionRepository,
            let migrationRepo = environment.migrationRepository,
            let repoService = environment.extensionRepoService,
@@ -130,13 +131,18 @@ struct RootTabView: View {
            let clientRegistry = environment.sourceClientRegistry {
             BrowseView(
                 sourceRepository: sourceRepo,
+                mangaRepository: mangaRepo,
                 installedRepository: installedRepo,
                 migrationRepository: migrationRepo,
                 repoService: repoService,
                 installer: installer,
                 clientRegistry: clientRegistry,
+                cookieStore: environment.sourceCookieStore,
                 onSelectSource: { sourceID in
                     coordinator.push(.sourceCatalog(sourceID: sourceID), in: .browse)
+                },
+                onSelectManga: { mangaID in
+                    coordinator.push(.mangaDetail(mangaID: mangaID), in: .browse)
                 },
                 onSelectExtension: { extensionID in
                     coordinator.push(.extensionDetail(extensionID: extensionID), in: .browse)

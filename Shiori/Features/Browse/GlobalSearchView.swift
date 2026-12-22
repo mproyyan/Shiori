@@ -69,6 +69,9 @@ struct GlobalSearchView: View {
         .onSubmit(of: .search) {
             viewModel.startSearch()
         }
+        .onChange(of: viewModel.pinnedOnly) { _, _ in
+            viewModel.handlePinnedOnlyChanged()
+        }
         .task {
             await viewModel.loadSources()
         }
@@ -89,79 +92,27 @@ struct GlobalSearchView: View {
         }
     }
 
-    @ViewBuilder
     private func rowContent(for source: MangaSource) -> some View {
-        let state = viewModel.rowStates[source.id]
-        switch state {
-        case .loading:
-            HStack {
-                ProgressView()
-                Text("Searching…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 8)
-        case .results(let entries):
-            let headers = source.baseURL.map { ["Referer": $0.hasSuffix("/") ? $0 : "\($0)/"] }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(entries, id: \.url) { item in
-                        Button {
-                            Task {
-                                if let mangaID = await viewModel.selectManga(sourceID: source.id, dto: item) {
-                                    onSelectManga(mangaID)
-                                }
-                            }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                CoverImageView(urlString: item.thumbnailURL, title: item.title, headers: headers)
-                                    .frame(width: 96)
-                                Text(item.title)
-                                    .font(.caption)
-                                    .lineLimit(2, reservesSpace: true)
-                                    .frame(width: 96, alignment: .leading)
-                                    .foregroundStyle(.primary)
-                            }
-                        }
-                        .buttonStyle(.plain)
+        GlobalSearchSourceRowView(
+            source: source,
+            state: viewModel.rowStates[source.id],
+            canVerifyInWebView: cookieStore != nil,
+            onSelectEntry: { item in
+                Task {
+                    if let mangaID = await viewModel.selectManga(sourceID: source.id, dto: item) {
+                        onSelectManga(mangaID)
                     }
                 }
-                .padding(.vertical, 4)
+            },
+            onRetry: {
+                Task { await viewModel.retry(sourceID: source.id) }
+            },
+            onVerifyInWebView: { challengeURL in
+                activeChallenge = ChallengeWebViewSheet.Request(
+                    sourceID: source.id,
+                    url: challengeURL
+                )
             }
-        case .empty:
-            Text("No matches")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .failed(let error):
-            VStack(alignment: .leading, spacing: 8) {
-                Text(error.localizedDescription)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                HStack(spacing: 8) {
-                    Button("Retry") {
-                        Task { await viewModel.retry(sourceID: source.id) }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    if case .challengeRequired(let url) = error,
-                       cookieStore != nil,
-                       let challengeURL = url ?? source.baseURL.flatMap(URL.init(string:)) {
-                        Button("Verify in WebView") {
-                            activeChallenge = ChallengeWebViewSheet.Request(
-                                sourceID: source.id,
-                                url: challengeURL
-                            )
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                    }
-                }
-            }
-        case nil:
-            Text("Enter a search query to begin.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
+        )
     }
 }

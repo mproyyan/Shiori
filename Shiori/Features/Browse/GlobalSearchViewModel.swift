@@ -18,6 +18,7 @@ final class GlobalSearchViewModel {
     private let mangaRepository: any MangaRepository
     private let clientRegistry: SourceClientRegistry
     @ObservationIgnored private var activeSearchTask: Task<Void, Never>?
+    @ObservationIgnored private var debounceTask: Task<Void, Never>?
 
     init(
         initialQuery: String = "",
@@ -33,9 +34,50 @@ final class GlobalSearchViewModel {
         self.clientRegistry = clientRegistry
     }
 
+    var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var isQueryActive: Bool {
+        !trimmedQuery.isEmpty
+    }
+
     var targetSources: [MangaSource] {
         let online = sources.filter { $0.id != ShioriContract.localSourceID && $0.id != "fixture" }
         return pinnedOnly ? online.filter(\.isPinned) : online
+    }
+
+    func updateSources(_ snapshot: [MangaSource]) {
+        sources = snapshot
+    }
+
+    func handleQueryChanged(debounceMilliseconds: Int = 500) {
+        debounceTask?.cancel()
+        debounceTask = nil
+
+        let trimmed = trimmedQuery
+        guard !trimmed.isEmpty else {
+            cancelSearch()
+            rowStates = [:]
+            return
+        }
+
+        guard trimmed.count >= 2 else { return }
+        debounceTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(debounceMilliseconds))
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.startSearch()
+        }
+    }
+
+    func handlePinnedOnlyChanged() {
+        if isQueryActive {
+            startSearch()
+        }
     }
 
     func loadSources() async {
@@ -53,8 +95,10 @@ final class GlobalSearchViewModel {
     }
 
     func startSearch() {
+        debounceTask?.cancel()
+        debounceTask = nil
         activeSearchTask?.cancel()
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = trimmedQuery
         guard !trimmed.isEmpty else {
             rowStates = [:]
             isSearching = false
@@ -122,6 +166,8 @@ final class GlobalSearchViewModel {
     }
 
     func cancelSearch() {
+        debounceTask?.cancel()
+        debounceTask = nil
         activeSearchTask?.cancel()
         activeSearchTask = nil
         isSearching = false
