@@ -186,4 +186,21 @@ final class ShioriUITests: XCTestCase {
         app.buttons["Duplicate Finder"].tap()
         XCTAssertTrue(app.navigationBars["Duplicate Finder"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testMilestone3DownloadsQueueAndStorageNavigationFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launch()
+
+        app.tabBars.buttons["More"].tap()
+        app.buttons["Downloads"].tap()
+        XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Downloads Queued"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Download Storage"].tap()
+        XCTAssertTrue(app.navigationBars["Download Storage"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Downloaded Chapters"].waitForExistence(timeout: 5))
+    }
 }
