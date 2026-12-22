@@ -198,4 +198,23 @@ final class ShioriUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Download Storage"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["No Downloaded Chapters"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testMilestone9DiagnosticsScreenAndIntegrityCheckFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launch()
+
+        app.tabBars.buttons["More"].tap()
+        app.buttons["Diagnostics"].tap()
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 5))
+
+        let checkButton = app.buttons["Run Integrity Check"]
+        XCTAssertTrue(checkButton.waitForExistence(timeout: 5))
+        checkButton.tap()
+
+        XCTAssertTrue(app.alerts["Diagnostics"].waitForExistence(timeout: 5))
+        app.alerts["Diagnostics"].buttons["OK"].tap()
+        XCTAssertTrue(app.staticTexts["Healthy (ok)"].waitForExistence(timeout: 5))
+    }
 }
