@@ -37,6 +37,7 @@ final class AppEnvironment {
     let extensionRepoService: ExtensionRepoService?
     let extensionInstaller: ExtensionInstaller?
     let sourceCookieStore: SourceCookieStore
+    let webViewSessionManager: WebViewSessionManager
     let sourceRateLimiter: PerSourceRateLimiter
     let sourceHealthTracker: SourceHealthTracker
     let sourceHTTPSession: SourceHTTPSession
@@ -77,6 +78,7 @@ final class AppEnvironment {
         extensionRepoService: ExtensionRepoService? = nil,
         extensionInstaller: ExtensionInstaller? = nil,
         sourceCookieStore: SourceCookieStore = SourceCookieStore(),
+        webViewSessionManager: WebViewSessionManager = WebViewSessionManager(useInMemory: true),
         sourceRateLimiter: PerSourceRateLimiter = PerSourceRateLimiter(),
         sourceHealthTracker: SourceHealthTracker = SourceHealthTracker(),
         sourceHTTPSession: SourceHTTPSession? = nil,
@@ -114,6 +116,7 @@ final class AppEnvironment {
         self.extensionRepoService = extensionRepoService
         self.extensionInstaller = extensionInstaller
         self.sourceCookieStore = sourceCookieStore
+        self.webViewSessionManager = webViewSessionManager
         self.sourceRateLimiter = sourceRateLimiter
         self.sourceHealthTracker = sourceHealthTracker
         self.sourceHTTPSession = sourceHTTPSession ?? SourceHTTPSession(
@@ -195,6 +198,12 @@ final class AppEnvironment {
                         .appending(path: "ShioriUITestCookies-\(UUID().uuidString)", directoryHint: .isDirectory)
                 )
                 : .makeDefault()
+            let webViewSessionManager = WebViewSessionManager(useInMemory: useInMemory)
+            cookieStore.addClearHandler { sourceID in
+                Task { @MainActor in
+                    await webViewSessionManager.clearSource(sourceID)
+                }
+            }
             let rateLimiter = PerSourceRateLimiter()
             let healthTracker = SourceHealthTracker()
             let sourceHTTPSession = SourceHTTPSession(
@@ -209,6 +218,13 @@ final class AppEnvironment {
                     },
                     userAgentProvider: { sourceID in
                         cookieStore.userAgent(for: sourceID)
+                    },
+                    verifiedWebViewTransport: { sourceID, request in
+                        try await webViewSessionManager.performRequest(
+                            sourceID: sourceID,
+                            request: request,
+                            cookieStore: cookieStore
+                        )
                     }
                 )
             )
@@ -349,6 +365,7 @@ final class AppEnvironment {
                 extensionRepoService: repoService,
                 extensionInstaller: installer,
                 sourceCookieStore: cookieStore,
+                webViewSessionManager: webViewSessionManager,
                 sourceRateLimiter: rateLimiter,
                 sourceHealthTracker: healthTracker,
                 sourceHTTPSession: sourceHTTPSession,

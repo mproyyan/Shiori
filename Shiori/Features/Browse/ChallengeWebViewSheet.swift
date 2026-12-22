@@ -17,8 +17,13 @@ struct ChallengeWebViewSheet: View {
     let onComplete: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appEnvironment) private var environment
     @State private var webView: WKWebView?
     @State private var didComplete = false
+
+    private var sessionManager: WebViewSessionManager {
+        environment?.webViewSessionManager ?? .shared
+    }
 
     var body: some View {
         NavigationStack {
@@ -26,6 +31,7 @@ struct ChallengeWebViewSheet: View {
                 sourceID: sourceID,
                 initialURL: initialURL,
                 cookieStore: cookieStore,
+                sessionManager: sessionManager,
                 onWebViewReady: { webView = $0 }
             )
             .navigationTitle(initialURL.host ?? "Verification")
@@ -71,6 +77,7 @@ struct ChallengeWebViewSheet: View {
         }
         let targetSourceID = sourceID
         let targetCookieStore = cookieStore
+        let targetSessionManager = sessionManager
         webView.evaluateJavaScript("navigator.userAgent") { result, _ in
             let ua = result as? String
             let store = webView.configuration.websiteDataStore.httpCookieStore
@@ -80,6 +87,7 @@ struct ChallengeWebViewSheet: View {
                         targetCookieStore.setUserAgent(ua, for: targetSourceID)
                     }
                     targetCookieStore.syncCookies(cookies, for: targetSourceID)
+                    targetSessionManager.invalidateCachedWebView(for: targetSourceID)
                     completion()
                 }
             }
@@ -91,6 +99,7 @@ private struct IsolatedWebViewContainer: UIViewRepresentable {
     let sourceID: String
     let initialURL: URL
     let cookieStore: SourceCookieStore
+    let sessionManager: WebViewSessionManager
     let onWebViewReady: (WKWebView) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -99,7 +108,7 @@ private struct IsolatedWebViewContainer: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = sessionManager.dataStore(for: sourceID)
 
         let existingCookies = cookieStore.allCookies(for: sourceID)
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -110,15 +119,17 @@ private struct IsolatedWebViewContainer: UIViewRepresentable {
         onWebViewReady(webView)
 
         let wkCookies = config.websiteDataStore.httpCookieStore
-        if existingCookies.isEmpty {
-            webView.load(URLRequest(url: initialURL))
-        } else {
-            let group = DispatchGroup()
-            for cookie in existingCookies {
-                group.enter()
-                wkCookies.setCookie(cookie) { group.leave() }
-            }
-            group.notify(queue: .main) {
+        wkCookies.getAllCookies { storeCookies in
+            if storeCookies.isEmpty && !existingCookies.isEmpty {
+                let group = DispatchGroup()
+                for cookie in existingCookies {
+                    group.enter()
+                    wkCookies.setCookie(cookie) { group.leave() }
+                }
+                group.notify(queue: .main) {
+                    webView.load(URLRequest(url: initialURL))
+                }
+            } else {
                 webView.load(URLRequest(url: initialURL))
             }
         }
