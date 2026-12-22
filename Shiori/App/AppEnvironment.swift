@@ -198,10 +198,17 @@ final class AppEnvironment {
                 tokenStore: tokenStore,
                 clientIDProvider: { settingsStore.loadSettings().syncSettings.malClientID }
             )
+            let kitsuClient = KitsuClient(tokenStore: tokenStore)
+            let mangaUpdatesClient = MangaUpdatesClient(tokenStore: tokenStore)
             let trackerCoordinator = TrackerSyncCoordinator(
                 trackerRepository: trackerRepo,
                 tokenStore: tokenStore,
-                clients: [.anilist: aniListClient, .myanimelist: malClient],
+                clients: [
+                    .anilist: aniListClient,
+                    .myanimelist: malClient,
+                    .kitsu: kitsuClient,
+                    .mangaupdates: mangaUpdatesClient
+                ],
                 conflictPolicyProvider: { settingsStore.loadSettings().syncSettings.trackerConflictPolicy }
             )
             let backupsDir = useInMemory

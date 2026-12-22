@@ -50,7 +50,7 @@ struct MoreView: View {
                 Button {
                     onNavigate(.trackingSettings)
                 } label: {
-                    Label("Tracking (AniList / MAL)", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Tracking", systemImage: "arrow.triangle.2.circlepath")
                         .foregroundStyle(.primary)
                 }
             }

@@ -30,7 +30,7 @@ struct TrackingSheetView: View {
                     ContentUnavailableView(
                         "No Trackers Connected",
                         systemImage: "arrow.triangle.2.circlepath",
-                        description: Text("Connect AniList or MyAnimeList in More → Tracking first.")
+                        description: Text("Connect a tracker (AniList, MyAnimeList, Kitsu, or MangaUpdates) in More → Tracking first.")
                     )
                 } else {
                     ForEach(viewModel.accounts) { account in
@@ -137,6 +137,20 @@ struct TrackingSheetView: View {
                 ),
                 in: 0...9999,
                 step: 1
+            )
+
+            Stepper(
+                "Score \(String(format: "%.1f", binding.score)) / 10",
+                value: Binding(
+                    get: { binding.score },
+                    set: { next in
+                        var copy = binding
+                        copy.score = min(10.0, max(0.0, (next * 2.0).rounded() / 2.0))
+                        Task { await viewModel.update(copy) }
+                    }
+                ),
+                in: 0...10,
+                step: 0.5
             )
 
             HStack {

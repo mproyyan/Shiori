@@ -3,7 +3,7 @@ import Observation
 import ShioriCore
 import ShioriSync
 
-/// ViewModel managing AniList & MyAnimeList connections, OAuth client IDs, conflict policy, and pending queue flush.
+/// ViewModel managing AniList, MyAnimeList, Kitsu, and MangaUpdates connections, OAuth client IDs, conflict policy, and pending queue flush.
 @MainActor
 @Observable
 final class TrackingSettingsViewModel {
@@ -11,6 +11,10 @@ final class TrackingSettingsViewModel {
     private(set) var pendingCount = 0
     private(set) var isWorking = false
     var syncSettings: SyncSettings
+    var credentialLoginService: TrackerServiceID?
+    var loginUsername = ""
+    var loginPassword = ""
+    var loginErrorMessage: String?
     var statusMessage: String?
     var errorMessage: String?
 
@@ -104,6 +108,86 @@ final class TrackingSettingsViewModel {
             statusMessage = "Connected MyAnimeList as \(account.username)."
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func beginCredentialLogin(for service: TrackerServiceID) {
+        loginUsername = ""
+        loginPassword = ""
+        loginErrorMessage = nil
+        credentialLoginService = service
+    }
+
+    func cancelCredentialLogin() {
+        loginUsername = ""
+        loginPassword = ""
+        loginErrorMessage = nil
+        credentialLoginService = nil
+    }
+
+    func submitCredentialLogin() async {
+        guard let service = credentialLoginService else { return }
+        let username = loginUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        let password = loginPassword
+        defer { loginPassword = "" }
+
+        guard !username.isEmpty, !password.isEmpty else {
+            loginErrorMessage = "Enter both username and password."
+            return
+        }
+        loginErrorMessage = nil
+
+        switch service {
+        case .kitsu:
+            await connectKitsu(username: username, password: password)
+        case .mangaupdates:
+            await connectMangaUpdates(username: username, password: password)
+        case .anilist, .myanimelist:
+            loginErrorMessage = "\(service.displayName) uses OAuth2 sign-in."
+        }
+    }
+
+    func connectKitsu(username: String, password: String) async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            guard let kitsuClient = try await coordinator.client(for: .kitsu) as? KitsuClient else {
+                throw TrackerError.clientNotConfigured(.kitsu)
+            }
+            let token = try await kitsuClient.login(username: username, password: password)
+            let account = try await coordinator.connectAccount(serviceID: .kitsu, token: token)
+            loginUsername = ""
+            loginErrorMessage = nil
+            credentialLoginService = nil
+            statusMessage = "Connected Kitsu as \(account.username)."
+        } catch {
+            if credentialLoginService == .kitsu {
+                loginErrorMessage = error.localizedDescription
+            } else {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func connectMangaUpdates(username: String, password: String) async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            guard let muClient = try await coordinator.client(for: .mangaupdates) as? MangaUpdatesClient else {
+                throw TrackerError.clientNotConfigured(.mangaupdates)
+            }
+            let token = try await muClient.login(username: username, password: password)
+            let account = try await coordinator.connectAccount(serviceID: .mangaupdates, token: token)
+            loginUsername = ""
+            loginErrorMessage = nil
+            credentialLoginService = nil
+            statusMessage = "Connected MangaUpdates as \(account.username)."
+        } catch {
+            if credentialLoginService == .mangaupdates {
+                loginErrorMessage = error.localizedDescription
+            } else {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 

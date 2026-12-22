@@ -2,7 +2,7 @@ import ShioriCore
 import ShioriSync
 import SwiftUI
 
-/// Settings screen connecting AniList and MyAnimeList accounts and managing sync conflict policy.
+/// Settings screen connecting AniList, MyAnimeList, Kitsu, and MangaUpdates accounts and managing sync conflict policy.
 struct TrackingSettingsView: View {
     @State private var viewModel: TrackingSettingsViewModel
 
@@ -47,17 +47,19 @@ struct TrackingSettingsView: View {
                             .controlSize(.small)
                         } else {
                             Button("Connect") {
-                                Task {
-                                    if service == .anilist {
-                                        await viewModel.connectAniList()
-                                    } else {
-                                        await viewModel.connectMAL()
-                                    }
+                                switch service {
+                                case .anilist:
+                                    Task { await viewModel.connectAniList() }
+                                case .myanimelist:
+                                    Task { await viewModel.connectMAL() }
+                                case .kitsu, .mangaupdates:
+                                    viewModel.beginCredentialLogin(for: service)
                                 }
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
                             .disabled(viewModel.isWorking)
+                            .accessibilityIdentifier("tracker-connect-\(service.rawValue)")
                         }
                     }
                 }
@@ -96,10 +98,56 @@ struct TrackingSettingsView: View {
         .navigationTitle("Tracking")
         .task { viewModel.startObserving() }
         .onDisappear { viewModel.stopObserving() }
+        .sheet(item: $viewModel.credentialLoginService) { service in
+            NavigationStack {
+                Form {
+                    Section {
+                        TextField(
+                            service == .kitsu ? "Email or Username" : "Username",
+                            text: $viewModel.loginUsername
+                        )
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("tracker-login-username")
+
+                        SecureField("Password", text: $viewModel.loginPassword)
+                            .accessibilityIdentifier("tracker-login-password")
+                    } footer: {
+                        Text("Your credentials are used once to request a session token stored in the iOS Keychain and are never saved in backups.")
+                    }
+
+                    if let loginError = viewModel.loginErrorMessage {
+                        Section {
+                            Text(loginError)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+                .navigationTitle("Sign in to \(service.displayName)")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            viewModel.cancelCredentialLogin()
+                        }
+                        .disabled(viewModel.isWorking)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Sign In") {
+                            Task { await viewModel.submitCredentialLogin() }
+                        }
+                        .disabled(viewModel.isWorking)
+                        .accessibilityIdentifier("tracker-login-submit")
+                    }
+                }
+            }
+            .interactiveDismissDisabled(viewModel.isWorking)
+        }
         .alert(
             "Tracking",
             isPresented: Binding(
-                get: { viewModel.errorMessage != nil || viewModel.statusMessage != nil },
+                get: { viewModel.credentialLoginService == nil && (viewModel.errorMessage != nil || viewModel.statusMessage != nil) },
                 set: {
                     if !$0 {
                         viewModel.dismissError()
