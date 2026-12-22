@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ShioriApp: App {
     @State private var appEnvironment = AppEnvironment.makeLive()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +12,11 @@ struct ShioriApp: App {
             } else {
                 RootTabView()
                     .environment(\.appEnvironment, appEnvironment)
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                appEnvironment.performBackgroundMaintenanceIfNeeded()
             }
         }
     }

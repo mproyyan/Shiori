@@ -139,13 +139,13 @@ struct DownloadsQueueView: View {
                         Text(ByteCountFormatter.string(fromByteCount: item.bytesDownloaded, countStyle: .file))
                     }
                 }
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.secondary)
             }
 
             if item.state == .failed, let message = item.lastErrorMessage {
                 Text(message)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.red)
                     .lineLimit(2)
             }
@@ -195,27 +195,27 @@ struct DownloadsQueueView: View {
         switch item.state {
         case .queued:
             Label("Queued", systemImage: "clock")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.secondary)
         case .fetchingPages:
             Label("Fetching", systemImage: "magnifyingglass")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.blue)
         case .downloading:
             Label("Downloading", systemImage: "arrow.down.circle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.tint)
         case .paused:
             Label("Paused", systemImage: "pause.circle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.orange)
         case .failed:
             Label("Failed", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.red)
         case .completed:
             Label("Completed", systemImage: "checkmark.circle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.green)
         }
     }

@@ -117,12 +117,12 @@ struct ExtensionReposView: View {
             HStack(spacing: 8) {
                 if let fetched = repo.lastFetchedAt {
                     Text("Updated \(fetched.formatted(.relative(presentation: .named)))")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if let lastError = repo.lastError, !lastError.isEmpty {
                     Label("Error", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }

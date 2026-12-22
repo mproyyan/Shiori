@@ -60,7 +60,7 @@ struct UpdatesView: View {
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("Dismiss") { viewModel.statusBanner = nil }
-                            .font(.caption2)
+                            .font(.caption)
                     }
                 }
             }

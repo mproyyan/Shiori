@@ -149,7 +149,7 @@ struct ExtensionDetailView: View {
                             .font(.headline)
                         if ext.isNSFW {
                             Text("18+")
-                                .font(.caption2.bold())
+                                .font(.caption.bold())
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(.red.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
@@ -160,7 +160,7 @@ struct ExtensionDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text("v\(ext.versionName) (code \(ext.versionCode))")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -255,7 +255,7 @@ struct ExtensionDetailView: View {
                             .font(.caption.monospaced())
                         if let stack = entry.stackTrace, !stack.isEmpty {
                             Text(stack)
-                                .font(.caption2.monospaced())
+                                .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         }
                     }

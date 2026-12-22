@@ -51,6 +51,9 @@ struct RootTabView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .environment(coordinator)
+        .task(priority: .utility) {
+            await environment?.performDeferredStartup()
+        }
         .fullScreenCover(item: $coordinator.activeReaderItem) { item in
             if let environment,
                let mangaRepo = environment.mangaRepository,

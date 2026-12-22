@@ -187,6 +187,21 @@ struct RouteDestinationView: View {
                 placeholderView
             }
 
+        case .diagnostics:
+            if let environment {
+                DiagnosticsView(
+                    databaseMaintenance: environment.databaseMaintenance,
+                    installedExtensionRepository: environment.installedExtensionRepository,
+                    sourceHealthTracker: environment.sourceHealthTracker,
+                    coverCache: environment.coverCache,
+                    pageImagePipeline: environment.pageImagePipeline,
+                    downloadFileStore: environment.downloadFileStore,
+                    diagnosticsCollector: environment.diagnosticsCollector
+                )
+            } else {
+                placeholderView
+            }
+
         default:
             placeholderView
         }

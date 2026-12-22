@@ -61,9 +61,13 @@ struct MoreView: View {
                 }
             }
 
-            Section("Upcoming Milestones") {
-                Label("Diagnostics", systemImage: "stethoscope")
-                    .foregroundStyle(.secondary)
+            Section("Advanced") {
+                Button {
+                    onNavigate(.diagnostics)
+                } label: {
+                    Label("Diagnostics", systemImage: "stethoscope")
+                        .foregroundStyle(.primary)
+                }
             }
         }
         .navigationTitle("More")

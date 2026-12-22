@@ -83,7 +83,7 @@ struct SourcesListView: View {
                 Spacer()
                 if source.isNSFW {
                     Text("18+")
-                        .font(.caption2.bold())
+                        .font(.caption.bold())
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(.red.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
@@ -121,12 +121,12 @@ struct SourcesListView: View {
                 .accessibilityLabel("Degraded")
         case .challengeRequired:
             Image(systemName: "shield.lefthalf.filled")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.orange)
                 .accessibilityLabel("Verification Required")
         case .unreachable:
             Image(systemName: "exclamationmark.circle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.red)
                 .accessibilityLabel("Unreachable")
         }

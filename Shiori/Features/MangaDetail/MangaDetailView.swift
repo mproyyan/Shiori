@@ -85,7 +85,7 @@ struct MangaDetailView: View {
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Button("Dismiss") { viewModel.refreshBanner = nil }
-                                .font(.caption2)
+                                .font(.caption)
                         }
                     }
                 }

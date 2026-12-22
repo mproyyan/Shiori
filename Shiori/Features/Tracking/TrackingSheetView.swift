@@ -175,15 +175,15 @@ struct TrackingSheetView: View {
         switch state {
         case .synced:
             Label("Synced", systemImage: "checkmark.circle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.green)
         case .pendingPush:
             Label("Pending", systemImage: "clock.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.orange)
         case .error:
             Label("Error", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.red)
         }
     }

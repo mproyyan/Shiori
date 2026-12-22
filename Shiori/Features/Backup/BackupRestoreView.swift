@@ -98,7 +98,7 @@ struct BackupRestoreView: View {
                                 .font(.caption.bold())
                             ForEach(report.unmappedSources, id: \.self) { src in
                                 Text("• \(src)")
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                         }

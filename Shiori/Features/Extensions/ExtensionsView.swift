@@ -192,7 +192,7 @@ struct ExtensionsView: View {
                     .foregroundStyle(.secondary)
                 if !item.isCompatible {
                     Text(item.incompatibilityReason ?? "Incompatible")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }
@@ -213,7 +213,7 @@ struct ExtensionsView: View {
 
     private var nsfwBadge: some View {
         Text("18+")
-            .font(.caption2.bold())
+            .font(.caption.bold())
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .background(.red.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))

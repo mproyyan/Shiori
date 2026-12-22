@@ -18,6 +18,8 @@ final class AppEnvironment {
     let categoryRepository: (any CategoryRepository)?
     let historyRepository: (any HistoryRepository)?
     let sourceRepository: (any SourceRepository)?
+    let databaseMaintenance: DatabaseMaintenance?
+    let diagnosticsCollector: DiagnosticsCollector
     let downloadRepository: (any DownloadRepository)?
     let downloadFileStore: DownloadFileStore
     let storageGuard: StorageGuard
@@ -44,6 +46,8 @@ final class AppEnvironment {
     let databaseInitError: String?
     /// Invariant: Shiori ships with zero pre-bundled third-party content sources.
     let bundledSourceCount: Int
+    private let isUITesting: Bool
+    private var didPerformDeferredStartup = false
 
     init(
         settingsStore: any AppSettingsStore = UserDefaultsSettingsStore(),
@@ -52,6 +56,8 @@ final class AppEnvironment {
         categoryRepository: (any CategoryRepository)? = nil,
         historyRepository: (any HistoryRepository)? = nil,
         sourceRepository: (any SourceRepository)? = nil,
+        databaseMaintenance: DatabaseMaintenance? = nil,
+        diagnosticsCollector: DiagnosticsCollector = DiagnosticsCollector(),
         downloadRepository: (any DownloadRepository)? = nil,
         downloadFileStore: DownloadFileStore = DownloadFileStore(),
         storageGuard: StorageGuard = StorageGuard(),
@@ -76,7 +82,8 @@ final class AppEnvironment {
         jsRuntimeManager: JSRuntimeManager = JSRuntimeManager(),
         coverCache: CoverCache = .shared,
         databaseInitError: String? = nil,
-        bundledSourceCount: Int = 0
+        bundledSourceCount: Int = 0,
+        isUITesting: Bool = false
     ) {
         self.settingsStore = settingsStore
         self.mangaRepository = mangaRepository
@@ -84,6 +91,8 @@ final class AppEnvironment {
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
         self.sourceRepository = sourceRepository
+        self.databaseMaintenance = databaseMaintenance
+        self.diagnosticsCollector = diagnosticsCollector
         self.downloadRepository = downloadRepository
         self.downloadFileStore = downloadFileStore
         self.storageGuard = storageGuard
@@ -112,6 +121,34 @@ final class AppEnvironment {
         self.coverCache = coverCache
         self.databaseInitError = databaseInitError
         self.bundledSourceCount = bundledSourceCount
+        self.isUITesting = isUITesting
+    }
+
+    /// Runs non-critical startup work after the first interactive frame renders.
+    func performDeferredStartup() async {
+        guard !didPerformDeferredStartup else { return }
+        didPerformDeferredStartup = true
+        await downloadCoordinator?.start()
+        if !isUITesting {
+            diagnosticsCollector.start()
+        }
+        _ = try? await databaseMaintenance?.pruneStalePreviews(olderThanDays: 30)
+        ShioriLog.app.info("Deferred startup completed.")
+    }
+
+    /// Runs `PRAGMA optimize` when entering background at most once every 24 hours.
+    func performBackgroundMaintenanceIfNeeded() {
+        guard !isUITesting, let databaseMaintenance else { return }
+        let defaults = UserDefaults.standard
+        let key = "com.mproyyan.Shiori.lastPragmaOptimizeAt"
+        let lastRun = defaults.double(forKey: key)
+        let now = Date.now.timeIntervalSince1970
+        guard now - lastRun >= 86_400 else { return }
+        defaults.set(now, forKey: key)
+        Task(priority: .utility) {
+            try? await databaseMaintenance.runOptimize()
+            ShioriLog.db.info("Background PRAGMA optimize completed.")
+        }
     }
 
     /// Creates the live production environment backed by GRDB/SQLite (or in-memory when `-ui-testing-in-memory` is passed).
@@ -206,6 +243,13 @@ final class AppEnvironment {
                 fallbackFactory: compositePageFactory,
                 fileStore: downloadFileStore
             )
+            let diagnosticsDir = useInMemory
+                ? FileManager.default.temporaryDirectory
+                    .appending(path: "ShioriUITestDiagnostics-\(UUID().uuidString)", directoryHint: .isDirectory)
+                : nil
+            let diagnosticsCollector = DiagnosticsCollector(storageDirectory: diagnosticsDir)
+            let databaseMaintenance = DatabaseMaintenance(databaseManager: manager)
+
             let downloadCoordinator = DownloadCoordinator(
                 downloadRepository: downloadRepo,
                 fileStore: downloadFileStore,
@@ -214,9 +258,6 @@ final class AppEnvironment {
                 storageGuard: storageGuard,
                 networkMonitor: networkMonitor
             )
-            Task {
-                await downloadCoordinator.start()
-            }
 
             let chapterRepo = GRDBChapterRepository(databaseManager: manager)
             let trackerRepo = GRDBTrackerRepository(databaseManager: manager)
@@ -269,6 +310,8 @@ final class AppEnvironment {
                 categoryRepository: GRDBCategoryRepository(databaseManager: manager),
                 historyRepository: GRDBHistoryRepository(databaseManager: manager),
                 sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                databaseMaintenance: databaseMaintenance,
+                diagnosticsCollector: diagnosticsCollector,
                 downloadRepository: downloadRepo,
                 downloadFileStore: downloadFileStore,
                 storageGuard: storageGuard,
@@ -293,7 +336,8 @@ final class AppEnvironment {
                 jsRuntimeManager: jsRuntimeManager,
                 coverCache: .shared,
                 databaseInitError: nil,
-                bundledSourceCount: 0
+                bundledSourceCount: 0,
+                isUITesting: useInMemory
             )
         } catch {
             return AppEnvironment(
