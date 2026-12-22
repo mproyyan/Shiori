@@ -139,4 +139,102 @@ struct RepositoryTests {
         let files = try FileManager.default.contentsOfDirectory(at: tempDir, includingPropertiesForKeys: nil)
         #expect(files.filter { $0.pathExtension == "png" }.count == 6)
     }
+
+    @Test("Library summary chapter counts are not multiplied by multiple reading history rows")
+    func librarySummaryCountsNotMultipliedByReadingHistory() async throws {
+        let manager = try DatabaseManager.makeInMemory()
+        let mangaRepo = GRDBMangaRepository(databaseManager: manager)
+        let chapterRepo = GRDBChapterRepository(databaseManager: manager)
+        let historyRepo = GRDBHistoryRepository(databaseManager: manager)
+
+        let mangaA = try await mangaRepo.upsertManga(
+            Manga(sourceID: "fixture", url: "/multi-hist/a", title: "Alpha", isFavorite: true)
+        )
+        let mangaAID = try #require(mangaA.id)
+
+        let mangaB = try await mangaRepo.upsertManga(
+            Manga(sourceID: "fixture", url: "/multi-hist/b", title: "Beta", isFavorite: true)
+        )
+        let mangaBID = try #require(mangaB.id)
+
+        let remoteChaptersA = (1...10).map { num in
+            RemoteChapterDTO(url: "/multi-hist/a/\(num)", name: "Ch \(num)", chapterNumber: Double(num))
+        }
+        _ = try await chapterRepo.mergeRemoteChapters(mangaID: mangaAID, chapters: remoteChaptersA)
+
+        _ = try await chapterRepo.mergeRemoteChapters(mangaID: mangaBID, chapters: [
+            RemoteChapterDTO(url: "/multi-hist/b/1", name: "Ch 1", chapterNumber: 1)
+        ])
+
+        var chaptersA: [Chapter] = []
+        for try await batch in chapterRepo.observeChapters(
+            mangaID: mangaAID,
+            filter: ChapterFilter(),
+            sort: .chapterNumberAscending
+        ) {
+            chaptersA = batch
+            break
+        }
+        #expect(chaptersA.count == 10)
+
+        let t1 = Date(timeIntervalSince1970: 1_700_000_100)
+        let t2 = Date(timeIntervalSince1970: 1_700_000_200)
+        let t3 = Date(timeIntervalSince1970: 1_700_000_300)
+        let readTimestamps = [t1, t2, t3]
+
+        for (index, timestamp) in readTimestamps.enumerated() {
+            let chapterID = try #require(chaptersA[index].id)
+            try await chapterRepo.updateProgress(chapterID: chapterID, lastPage: 10, totalPages: 10, isRead: true)
+            try await historyRepo.recordRead(mangaID: mangaAID, chapterID: chapterID, at: timestamp)
+        }
+
+        // Mark 2 chapters downloaded and 1 chapter bookmarked on Manga A.
+        let downloadedIDs = [try #require(chaptersA[0].id), try #require(chaptersA[3].id)]
+        try await manager.writer.write { db in
+            for id in downloadedIDs {
+                try db.execute(
+                    sql: "UPDATE chapter SET is_downloaded = 1 WHERE id = ?",
+                    arguments: [id]
+                )
+            }
+        }
+        try await chapterRepo.setBookmarked(chapterIDs: [try #require(chaptersA[4].id)], isBookmarked: true)
+
+        // Record an older read on Manga B so lastRead sorting is verified.
+        var chaptersB: [Chapter] = []
+        for try await batch in chapterRepo.observeChapters(
+            mangaID: mangaBID,
+            filter: ChapterFilter(),
+            sort: .chapterNumberAscending
+        ) {
+            chaptersB = batch
+            break
+        }
+        let olderTime = Date(timeIntervalSince1970: 1_700_000_050)
+        try await historyRepo.recordRead(mangaID: mangaBID, chapterID: try #require(chaptersB[0].id), at: olderTime)
+
+        let all = try await manager.writer.read { db in
+            try GRDBMangaRepository.fetchLibrarySummaries(
+                in: db,
+                query: LibraryQuery(sortOption: .lastRead, sortDirection: .descending)
+            )
+        }
+        #expect(all.map(\.id) == [mangaAID, mangaBID])
+        let summaryA = try #require(all.first)
+        #expect(summaryA.totalChapters == 10)
+        #expect(summaryA.unreadCount == 7)
+        #expect(summaryA.downloadedCount == 2)
+        #expect(summaryA.lastReadAt == t3)
+
+        let filtered = try await manager.writer.read { db in
+            try GRDBMangaRepository.fetchLibrarySummaries(
+                in: db,
+                query: LibraryQuery(filters: [.unread, .started, .hasBookmarks, .downloadedOnly])
+            )
+        }
+        #expect(filtered.map(\.id) == [mangaAID])
+        #expect(filtered.first?.totalChapters == 10)
+        #expect(filtered.first?.unreadCount == 7)
+        #expect(filtered.first?.downloadedCount == 2)
+    }
 }

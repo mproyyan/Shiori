@@ -138,7 +138,7 @@ public struct GRDBMangaRepository: MangaRepository, Sendable {
                    COUNT(c.id) AS total_chapters,
                    COALESCE(SUM(CASE WHEN c.is_read = 0 THEN 1 ELSE 0 END), 0) AS unread_count,
                    COALESCE(SUM(CASE WHEN c.is_downloaded = 1 THEN 1 ELSE 0 END), 0) AS downloaded_count,
-                   MAX(h.last_read_at) AS last_read_at,
+                   (SELECT MAX(h.last_read_at) FROM reading_history h WHERE h.manga_id = m.id) AS last_read_at,
                    COALESCE(SUM(CASE WHEN c.is_bookmarked = 1 THEN 1 ELSE 0 END), 0) AS bookmark_count,
                    COALESCE(SUM(CASE WHEN c.is_read = 1 OR c.last_page_read > 0 THEN 1 ELSE 0 END), 0) AS started_count
             FROM manga m
@@ -162,7 +162,6 @@ public struct GRDBMangaRepository: MangaRepository, Sendable {
         }
 
         sqlParts.append("LEFT JOIN chapter c ON c.manga_id = m.id")
-        sqlParts.append("LEFT JOIN reading_history h ON h.manga_id = m.id")
 
         var whereClauses: [String] = ["m.is_favorite = 1"]
         if let ftsArgument {
