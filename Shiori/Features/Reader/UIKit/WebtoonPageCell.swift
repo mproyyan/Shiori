@@ -17,7 +17,7 @@ final class WebtoonPageCell: UICollectionViewCell {
         super.init(frame: frame)
         contentView.backgroundColor = .clear
 
-        imageView.contentMode = .scaleAspectFit
+        imageView.contentMode = .scaleToFill
         imageView.clipsToBounds = true
         imageView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imageView)
@@ -67,27 +67,55 @@ final class WebtoonPageCell: UICollectionViewCell {
     func configure(
         chapterID: Int64,
         page: Page,
+        sliceIndex: Int,
+        cachedSliceImage: CGImage?,
         source: any PageSource,
         pipeline: PageImagePipeline,
-        onAspectRatio: @escaping (Double) -> Void
+        onSlicesLoaded: @escaping (_ slices: [CGImage], _ sliceRatios: [Double], _ overallRatio: Double) -> Void
     ) {
         currentRetryAction = { [weak self] in
-            self?.configure(chapterID: chapterID, page: page, source: source, pipeline: pipeline, onAspectRatio: onAspectRatio)
+            self?.configure(
+                chapterID: chapterID,
+                page: page,
+                sliceIndex: sliceIndex,
+                cachedSliceImage: nil,
+                source: source,
+                pipeline: pipeline,
+                onSlicesLoaded: onSlicesLoaded
+            )
         }
 
         loadTask?.cancel()
+        loadTask = nil
         retryButton.isHidden = true
+
+        if let cachedSliceImage {
+            spinner.stopAnimating()
+            imageView.image = UIImage(cgImage: cachedSliceImage)
+            return
+        }
+
         spinner.startAnimating()
 
         loadTask = Task { [weak self] in
             do {
-                let cgImage = try await pipeline.loadImage(chapterID: chapterID, page: page, source: source)
-                guard !Task.isCancelled, let self else { return }
+                let slices = try await pipeline.loadWebtoonSlices(
+                    chapterID: chapterID,
+                    page: page,
+                    source: source
+                )
+                guard !Task.isCancelled, let self, !slices.isEmpty else { return }
                 self.spinner.stopAnimating()
-                self.imageView.image = UIImage(cgImage: cgImage)
-                if cgImage.height > 0 {
-                    onAspectRatio(Double(cgImage.width) / Double(cgImage.height))
+                let clampedSliceIndex = min(max(sliceIndex, 0), slices.count - 1)
+                self.imageView.image = UIImage(cgImage: slices[clampedSliceIndex])
+
+                let sliceRatios = slices.map { slice -> Double in
+                    slice.height > 0 ? Double(slice.width) / Double(slice.height) : 0.7
                 }
+                let totalHeight = slices.reduce(0) { $0 + $1.height }
+                let overallWidth = slices.first?.width ?? 0
+                let overallRatio = totalHeight > 0 ? Double(overallWidth) / Double(totalHeight) : 0.7
+                onSlicesLoaded(slices, sliceRatios, overallRatio)
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 self.spinner.stopAnimating()

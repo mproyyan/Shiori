@@ -368,13 +368,23 @@ final class ReaderViewModel {
         let snapshotPages = pages
         let index = currentPageIndex
         let pipeline = pageImagePipeline
+        let useWebtoon = isWebtoonMode
         Task {
-            await pipeline.updatePreloadWindow(
-                around: index,
-                pages: snapshotPages,
-                chapterID: chapterID,
-                source: source
-            )
+            if useWebtoon {
+                await pipeline.updateWebtoonPreloadWindow(
+                    around: index,
+                    pages: snapshotPages,
+                    chapterID: chapterID,
+                    source: source
+                )
+            } else {
+                await pipeline.updatePreloadWindow(
+                    around: index,
+                    pages: snapshotPages,
+                    chapterID: chapterID,
+                    source: source
+                )
+            }
         }
     }
 }

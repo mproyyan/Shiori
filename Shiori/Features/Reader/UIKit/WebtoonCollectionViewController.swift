@@ -2,7 +2,8 @@ import ShioriCore
 import ShioriReader
 import UIKit
 
-/// Continuous vertical Webtoon / strip reader backed by `UICollectionView` with dynamic heights and pinch-zoom.
+/// Continuous vertical Webtoon / strip reader backed by `UICollectionView` with seamless vertical slicing.
+/// Each logical page maps to one section (`section == pageIndex`), and its vertical image bands map to items.
 @MainActor
 final class WebtoonCollectionViewController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout, UIGestureRecognizerDelegate {
     weak var delegate: (any ReaderCanvasDelegate)?
@@ -12,7 +13,11 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
 
     private var chapterID: Int64 = 0
     private var pages: [Page] = []
-    private var aspectRatios: [Int: Double] = [:]
+    private var sliceAspectRatios: [Int: [Double]] = [:]
+    private var recentlyLoadedSlices: [Int: [CGImage]] = [:]
+    private var recentSliceOrder: [Int] = []
+    private let maxRecentSlicePages = 4
+
     private var source: (any PageSource)?
     private var pipeline: PageImagePipeline?
     private var nextTransition: ChapterTransitionInfo?
@@ -60,6 +65,12 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
         collectionView.addGestureRecognizer(pinch)
     }
 
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        recentlyLoadedSlices.removeAll()
+        recentSliceOrder.removeAll()
+    }
+
     func configure(
         chapterToken: Int,
         jumpToken: Int,
@@ -80,7 +91,8 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
         self.gapPoints = gapPoints
         self.sidePaddingPercent = sidePaddingPercent
         self.nextTransition = nextTransition
-        layout.minimumLineSpacing = gapPoints
+        // Slices within the same page always stitch seamlessly with 0 spacing.
+        layout.minimumLineSpacing = 0
 
         let isNewChapter = loadedChapterToken != chapterToken
         let isJump = handledJumpToken != jumpToken
@@ -88,7 +100,9 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
         if isNewChapter {
             loadedChapterToken = chapterToken
             handledJumpToken = jumpToken
-            aspectRatios = [:]
+            sliceAspectRatios = [:]
+            recentlyLoadedSlices.removeAll()
+            recentSliceOrder.removeAll()
             collectionView.reloadData()
             collectionView.layoutIfNeeded()
             scrollToPage(currentPageIndex, animated: false)
@@ -102,8 +116,12 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
 
     // MARK: - DataSource & FlowLayout
 
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+    func numberOfSections(in collectionView: UICollectionView) -> Int {
         pages.count
+    }
+
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        max(1, sliceAspectRatios[section]?.count ?? 1)
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
@@ -111,11 +129,26 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
               let source, let pipeline else {
             return UICollectionViewCell()
         }
-        let pageIndex = indexPath.item
+        let pageIndex = indexPath.section
+        let sliceIndex = indexPath.item
         let page = pages[pageIndex]
-        cell.configure(chapterID: chapterID, page: page, source: source, pipeline: pipeline) { [weak self] ratio in
+        let cachedSlice: CGImage?
+        if let slices = recentlyLoadedSlices[pageIndex], sliceIndex < slices.count {
+            cachedSlice = slices[sliceIndex]
+        } else {
+            cachedSlice = nil
+        }
+
+        cell.configure(
+            chapterID: chapterID,
+            page: page,
+            sliceIndex: sliceIndex,
+            cachedSliceImage: cachedSlice,
+            source: source,
+            pipeline: pipeline
+        ) { [weak self] slices, sliceRatios, overallRatio in
             guard let self else { return }
-            self.updateAspectRatio(ratio, for: pageIndex)
+            self.updateSlices(slices, ratios: sliceRatios, overallRatio: overallRatio, for: pageIndex)
         }
         return cell
     }
@@ -133,8 +166,10 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
               ) as? WebtoonTransitionFooterView else {
             return UICollectionReusableView()
         }
-        footer.configure(info: nextTransition) { [weak self] in
-            self?.delegate?.canvasDidRequestNextChapter()
+        if indexPath.section == pages.count - 1 {
+            footer.configure(info: nextTransition) { [weak self] in
+                self?.delegate?.canvasDidRequestNextChapter()
+            }
         }
         return footer
     }
@@ -144,11 +179,20 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
         layout collectionViewLayout: UICollectionViewLayout,
         sizeForItemAt indexPath: IndexPath
     ) -> CGSize {
-        let paddingFraction = max(0, min(sidePaddingPercent, 20)) / 100.0
-        let width = max(1, collectionView.bounds.width * (1.0 - paddingFraction * 2.0))
-        let ratio = aspectRatios[indexPath.item] ?? (1.0 / 1.45)
-        let height = max(120, width / max(ratio, 0.05))
+        let width = contentWidth(in: collectionView)
+        let ratio = sliceAspectRatios[indexPath.section]?[safe: indexPath.item] ?? (1.0 / 1.45)
+        let height = max(1, (width / max(ratio, 0.001)).rounded(.toNearestOrAwayFromZero))
         return CGSize(width: width, height: height)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        layout collectionViewLayout: UICollectionViewLayout,
+        insetForSectionAt section: Int
+    ) -> UIEdgeInsets {
+        let padding = horizontalPaddingPoints(in: collectionView)
+        let bottomGap = (section < pages.count - 1) ? gapPoints : 0
+        return UIEdgeInsets(top: 0, left: padding, bottom: bottomGap, right: padding)
     }
 
     func collectionView(
@@ -156,7 +200,8 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
         layout collectionViewLayout: UICollectionViewLayout,
         referenceSizeForFooterInSection section: Int
     ) -> CGSize {
-        CGSize(width: collectionView.bounds.width, height: pages.isEmpty ? 0 : 220)
+        guard !pages.isEmpty, section == pages.count - 1 else { return .zero }
+        return CGSize(width: collectionView.bounds.width, height: 220)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -167,7 +212,7 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
 
         let centerPoint = CGPoint(x: scrollView.bounds.midX, y: scrollView.contentOffset.y + scrollView.bounds.height * 0.4)
         if let indexPath = collectionView.indexPathForItem(at: centerPoint) {
-            delegate?.canvasDidChangePage(to: indexPath.item)
+            delegate?.canvasDidChangePage(to: indexPath.section)
         }
     }
 
@@ -205,23 +250,82 @@ final class WebtoonCollectionViewController: UIViewController, UICollectionViewD
         !(touch.view is UIControl)
     }
 
-    private func updateAspectRatio(_ ratio: Double, for pageIndex: Int) {
-        guard ratio > 0 else { return }
-        let previous = aspectRatios[pageIndex] ?? 0
-        guard abs(previous - ratio) > 0.01 else { return }
-        aspectRatios[pageIndex] = ratio
-        delegate?.canvasDidLoadAspectRatio(ratio, forPageIndex: pageIndex)
+    private func horizontalPaddingPoints(in collectionView: UICollectionView) -> CGFloat {
+        let paddingFraction = max(0, min(sidePaddingPercent, 20)) / 100.0
+        return (collectionView.bounds.width * paddingFraction).rounded(.toNearestOrAwayFromZero)
+    }
+
+    private func contentWidth(in collectionView: UICollectionView) -> CGFloat {
+        let padding = horizontalPaddingPoints(in: collectionView)
+        return max(1, (collectionView.bounds.width - padding * 2.0).rounded(.down))
+    }
+
+    private func cacheRecentSlices(_ slices: [CGImage], for pageIndex: Int) {
+        recentlyLoadedSlices[pageIndex] = slices
+        recentSliceOrder.removeAll { $0 == pageIndex }
+        recentSliceOrder.append(pageIndex)
+        while recentSliceOrder.count > maxRecentSlicePages {
+            let evicted = recentSliceOrder.removeFirst()
+            recentlyLoadedSlices.removeValue(forKey: evicted)
+        }
+    }
+
+    private func sectionHeight(for ratios: [Double], width: CGFloat) -> CGFloat {
+        ratios.reduce(0) { sum, ratio in
+            sum + max(1, (width / max(ratio, 0.001)).rounded(.toNearestOrAwayFromZero))
+        }
+    }
+
+    private func updateSlices(_ slices: [CGImage], ratios: [Double], overallRatio: Double, for pageIndex: Int) {
+        guard pageIndex >= 0, pageIndex < pages.count, !ratios.isEmpty else { return }
+        cacheRecentSlices(slices, for: pageIndex)
+
+        if let existing = sliceAspectRatios[pageIndex],
+           existing.count == ratios.count,
+           zip(existing, ratios).allSatisfy({ abs($0 - $1) <= 0.005 }) {
+            return
+        }
+
+        let width = contentWidth(in: collectionView)
+        let oldRatios = sliceAspectRatios[pageIndex] ?? [1.0 / 1.45]
+        let oldHeight = sectionHeight(for: oldRatios, width: width)
+        let newHeight = sectionHeight(for: ratios, width: width)
+        let heightDelta = newHeight - oldHeight
+
+        let isAboveViewport: Bool
+        if let firstAttrs = layout.layoutAttributesForItem(at: IndexPath(item: 0, section: pageIndex)) {
+            let sectionMaxY = firstAttrs.frame.minY + oldHeight
+            isAboveViewport = sectionMaxY <= collectionView.contentOffset.y + 1
+        } else {
+            isAboveViewport = false
+        }
+
+        sliceAspectRatios[pageIndex] = ratios
+        delegate?.canvasDidLoadAspectRatio(overallRatio, forPageIndex: pageIndex)
 
         UIView.performWithoutAnimation {
-            let context = UICollectionViewFlowLayoutInvalidationContext()
-            context.invalidateItems(at: [IndexPath(item: pageIndex, section: 0)])
-            layout.invalidateLayout(with: context)
+            collectionView.reloadSections(IndexSet(integer: pageIndex))
             collectionView.layoutIfNeeded()
+            if isAboveViewport && abs(heightDelta) > 0.5 {
+                let targetY = max(-collectionView.contentInset.top, collectionView.contentOffset.y + heightDelta)
+                collectionView.contentOffset.y = targetY
+            }
         }
     }
 
     private func scrollToPage(_ index: Int, animated: Bool) {
-        guard index >= 0, index < pages.count else { return }
-        collectionView.scrollToItem(at: IndexPath(item: index, section: 0), at: .top, animated: animated)
+        guard index >= 0,
+              index < pages.count,
+              collectionView.numberOfSections > index,
+              collectionView.numberOfItems(inSection: index) > 0 else {
+            return
+        }
+        collectionView.scrollToItem(at: IndexPath(item: 0, section: index), at: .top, animated: animated)
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
