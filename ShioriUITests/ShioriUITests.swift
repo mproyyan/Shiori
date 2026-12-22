@@ -17,18 +17,17 @@ final class ShioriUITests: XCTestCase {
             XCTAssertTrue(tabButton.waitForExistence(timeout: 5), "Missing tab button: \(title)")
             tabButton.tap()
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "Missing navigation title: \(title)")
+            XCTAssertFalse(app.buttons["Import Sample Library"].exists)
         }
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.buttons["Browse Sources"].waitForExistence(timeout: 5))
     }
 
     @MainActor
     func testMilestone1LibraryDetailCategoriesHistoryFlow() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launchArguments = ["-ui-testing-in-memory", "-ui-testing-seed-fixtures"]
         app.launch()
-
-        let importButton = app.buttons["Import Sample Library"]
-        XCTAssertTrue(importButton.waitForExistence(timeout: 5))
-        importButton.tap()
 
         let sampleCard = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paper Lantern Chronicles'")).firstMatch
         XCTAssertTrue(sampleCard.waitForExistence(timeout: 5))
@@ -58,12 +57,8 @@ final class ShioriUITests: XCTestCase {
     @MainActor
     func testMilestone2ReaderNavigationAndSettingsFlow() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launchArguments = ["-ui-testing-in-memory", "-ui-testing-seed-fixtures"]
         app.launch()
-
-        let importButton = app.buttons["Import Sample Library"]
-        XCTAssertTrue(importButton.waitForExistence(timeout: 5))
-        importButton.tap()
 
         let sampleCard = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paper Lantern Chronicles'")).firstMatch
         XCTAssertTrue(sampleCard.waitForExistence(timeout: 5))

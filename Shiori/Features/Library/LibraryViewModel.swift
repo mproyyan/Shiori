@@ -9,7 +9,6 @@ final class LibraryViewModel {
     private let mangaRepository: any MangaRepository
     private let categoryRepository: any CategoryRepository
     private let settingsStore: any AppSettingsStore
-    private let importSampleAction: (@Sendable () async throws -> Int)?
 
     var items: [LibraryMangaSummary] = []
     var categories: [ShioriCore.Category] = []
@@ -20,7 +19,6 @@ final class LibraryViewModel {
     var sortDirection: SortDirection = .ascending
     var displayMode: LibraryDisplayMode
     var isSearchingAcrossAllCategories = false
-    var isImporting = false
     var isShowingFilterSheet = false
     var errorMessage: String?
 
@@ -49,13 +47,11 @@ final class LibraryViewModel {
     init(
         mangaRepository: any MangaRepository,
         categoryRepository: any CategoryRepository,
-        settingsStore: any AppSettingsStore,
-        importSampleAction: (@Sendable () async throws -> Int)? = nil
+        settingsStore: any AppSettingsStore
     ) {
         self.mangaRepository = mangaRepository
         self.categoryRepository = categoryRepository
         self.settingsStore = settingsStore
-        self.importSampleAction = importSampleAction
         self.displayMode = settingsStore.loadSettings().libraryDisplayMode
     }
 
@@ -109,17 +105,6 @@ final class LibraryViewModel {
     func clearFilters() {
         filters.removeAll()
         restartLibraryObservation()
-    }
-
-    func importSampleLibrary() async {
-        guard let importSampleAction, !isImporting else { return }
-        isImporting = true
-        defer { isImporting = false }
-        do {
-            _ = try await importSampleAction()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
     }
 
     func dismissError() {

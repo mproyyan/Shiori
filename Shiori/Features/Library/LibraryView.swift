@@ -6,23 +6,24 @@ import SwiftUI
 struct LibraryView: View {
     @State private var viewModel: LibraryViewModel
     let onSelectManga: (Int64) -> Void
+    let onBrowseSources: (() -> Void)?
 
     init(
         mangaRepository: any MangaRepository,
         categoryRepository: any CategoryRepository,
         settingsStore: any AppSettingsStore,
-        importSampleAction: (@Sendable () async throws -> Int)?,
-        onSelectManga: @escaping (Int64) -> Void
+        onSelectManga: @escaping (Int64) -> Void,
+        onBrowseSources: (() -> Void)? = nil
     ) {
         _viewModel = State(
             initialValue: LibraryViewModel(
                 mangaRepository: mangaRepository,
                 categoryRepository: categoryRepository,
-                settingsStore: settingsStore,
-                importSampleAction: importSampleAction
+                settingsStore: settingsStore
             )
         )
         self.onSelectManga = onSelectManga
+        self.onBrowseSources = onBrowseSources
     }
 
     var body: some View {
@@ -90,11 +91,12 @@ struct LibraryView: View {
                 ContentUnavailableView {
                     Label("Your library is empty", systemImage: "books.vertical")
                 } description: {
-                    Text("Import the built-in sample library to explore Shiori before adding local files or extensions.")
+                    Text("Browse sources to find and add manga to your library.")
                 } actions: {
-                    Button("Import Sample Library", systemImage: "square.and.arrow.down", action: triggerImport)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.isImporting)
+                    if let onBrowseSources {
+                        Button("Browse Sources", systemImage: "safari", action: onBrowseSources)
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
             }
         } else {
@@ -146,11 +148,5 @@ struct LibraryView: View {
 
     private func showFilters() {
         viewModel.isShowingFilterSheet = true
-    }
-
-    private func triggerImport() {
-        Task {
-            await viewModel.importSampleLibrary()
-        }
     }
 }

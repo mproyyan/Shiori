@@ -45,8 +45,6 @@ final class AppEnvironment {
     /// Invariant: Shiori ships with zero pre-bundled third-party content sources.
     let bundledSourceCount: Int
 
-    private let fixtureImportAction: (@Sendable () async throws -> Int)?
-
     init(
         settingsStore: any AppSettingsStore = UserDefaultsSettingsStore(),
         mangaRepository: (any MangaRepository)? = nil,
@@ -78,8 +76,7 @@ final class AppEnvironment {
         jsRuntimeManager: JSRuntimeManager = JSRuntimeManager(),
         coverCache: CoverCache = .shared,
         databaseInitError: String? = nil,
-        bundledSourceCount: Int = 0,
-        fixtureImportAction: (@Sendable () async throws -> Int)? = nil
+        bundledSourceCount: Int = 0
     ) {
         self.settingsStore = settingsStore
         self.mangaRepository = mangaRepository
@@ -115,12 +112,6 @@ final class AppEnvironment {
         self.coverCache = coverCache
         self.databaseInitError = databaseInitError
         self.bundledSourceCount = bundledSourceCount
-        self.fixtureImportAction = fixtureImportAction
-    }
-
-    func importSampleLibrary() async throws -> Int {
-        guard let fixtureImportAction else { return 0 }
-        return try await fixtureImportAction()
     }
 
     /// Creates the live production environment backed by GRDB/SQLite (or in-memory when `-ui-testing-in-memory` is passed).
@@ -264,7 +255,12 @@ final class AppEnvironment {
                 chapterRepository: chapterRepo,
                 clientRegistry: clientRegistry
             )
-            let importer = FixtureImporter(databaseManager: manager, fixturesDirectory: fixturesDir)
+            if useInMemory && arguments.contains("-ui-testing-seed-fixtures") {
+                let importer = FixtureImporter(databaseManager: manager, fixturesDirectory: fixturesDir)
+                Task {
+                    _ = try? await importer.importSampleLibrary()
+                }
+            }
 
             return AppEnvironment(
                 settingsStore: settingsStore,
@@ -297,10 +293,7 @@ final class AppEnvironment {
                 jsRuntimeManager: jsRuntimeManager,
                 coverCache: .shared,
                 databaseInitError: nil,
-                bundledSourceCount: 0,
-                fixtureImportAction: {
-                    try await importer.importSampleLibrary()
-                }
+                bundledSourceCount: 0
             )
         } catch {
             return AppEnvironment(

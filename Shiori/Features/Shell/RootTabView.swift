@@ -42,7 +42,6 @@ struct RootTabView: View {
             Tab(AppTab.more.title, systemImage: AppTab.more.systemImage, value: AppTab.more) {
                 NavigationStack(path: $coordinator.morePath) {
                     MoreView(
-                        importSampleAction: environment.map { env in { @Sendable in try await env.importSampleLibrary() } },
                         onNavigate: { route in coordinator.push(route, in: .more) }
                     )
                     .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
@@ -105,9 +104,11 @@ struct RootTabView: View {
                 mangaRepository: mangaRepo,
                 categoryRepository: categoryRepo,
                 settingsStore: environment.settingsStore,
-                importSampleAction: { try await environment.importSampleLibrary() },
                 onSelectManga: { mangaID in
                     coordinator.push(.mangaDetail(mangaID: mangaID), in: .library)
+                },
+                onBrowseSources: {
+                    coordinator.selectedTab = .browse
                 }
             )
         } else {

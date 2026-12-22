@@ -41,24 +41,20 @@ struct LibraryViewModelTests {
         #expect(!vm.hasActiveFilters)
     }
 
-    @Test("Loads observed library entries and invokes sample import action")
-    func observeAndImport() async {
+    @Test("Loads observed library entries")
+    func observeLibraryEntries() async {
         let mangaRepo = InMemoryMangaRepository()
         _ = await mangaRepo.seed(Manga(id: 1, sourceID: "fixture", url: "/1", title: "Alpha", isFavorite: true))
 
         let vm = LibraryViewModel(
             mangaRepository: mangaRepo,
             categoryRepository: InMemoryCategoryRepository(),
-            settingsStore: InMemorySettingsStore(),
-            importSampleAction: { 6 }
+            settingsStore: InMemorySettingsStore()
         )
 
         vm.startObserving()
         try? await Task.sleep(for: .milliseconds(50))
         #expect(vm.items.map(\.title) == ["Alpha"])
-
-        await vm.importSampleLibrary()
-        #expect(vm.isImporting == false)
         #expect(vm.errorMessage == nil)
         vm.stopObserving()
     }

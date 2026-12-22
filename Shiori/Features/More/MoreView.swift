@@ -2,16 +2,7 @@ import SwiftUI
 
 /// Settings & Library Tools root view for the More tab.
 struct MoreView: View {
-    @State private var viewModel: MoreViewModel
     let onNavigate: (AppRoute) -> Void
-
-    init(
-        importSampleAction: (@Sendable () async throws -> Int)?,
-        onNavigate: @escaping (AppRoute) -> Void
-    ) {
-        _viewModel = State(initialValue: MoreViewModel(importSampleAction: importSampleAction))
-        self.onNavigate = onNavigate
-    }
 
     var body: some View {
         List {
@@ -29,14 +20,6 @@ struct MoreView: View {
                     Label("Duplicate Finder", systemImage: "doc.on.doc")
                         .foregroundStyle(.primary)
                 }
-
-                Button(action: triggerImport) {
-                    Label(
-                        viewModel.isImporting ? "Importing Sample Library…" : "Import Sample Library",
-                        systemImage: "square.and.arrow.down"
-                    )
-                }
-                .disabled(viewModel.isImporting)
             }
 
             Section("Data & Sync") {
@@ -86,22 +69,5 @@ struct MoreView: View {
             }
         }
         .navigationTitle("More")
-        .alert(
-            "Sample Library",
-            isPresented: Binding(
-                get: { viewModel.statusMessage != nil },
-                set: { if !$0 { viewModel.dismissStatus() } }
-            )
-        ) {
-            Button("OK", action: viewModel.dismissStatus)
-        } message: {
-            Text(viewModel.statusMessage ?? "")
-        }
-    }
-
-    private func triggerImport() {
-        Task {
-            await viewModel.importSampleLibrary()
-        }
     }
 }
