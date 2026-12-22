@@ -16,6 +16,7 @@ public final class DatabaseManager: Sendable {
         var migrator = DatabaseMigrator()
         DatabaseMigrationV1.register(in: &migrator)
         DatabaseMigrationV3Extensions.register(in: &migrator)
+        DatabaseMigrationV4Tracking.register(in: &migrator)
         return migrator
     }
 
