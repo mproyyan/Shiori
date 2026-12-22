@@ -19,6 +19,7 @@ public final class DatabaseManager: Sendable {
         DatabaseMigrationV4Tracking.register(in: &migrator)
         // Appended after v4_tracking so existing on-disk databases remain prefix-compatible.
         DatabaseMigrationV2Downloads.register(in: &migrator)
+        DatabaseMigrationV6Indexes.register(in: &migrator)
         return migrator
     }
 

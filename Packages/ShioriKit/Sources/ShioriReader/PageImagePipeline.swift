@@ -169,6 +169,10 @@ public actor PageImagePipeline {
         await diskCache.clear()
     }
 
+    public func diskCacheSizeBytes() async -> Int64 {
+        await diskCache.totalSizeBytes()
+    }
+
     private func markTaskFinished(key: PageCacheKey) {
         preloadTasks.removeValue(forKey: key)
     }
