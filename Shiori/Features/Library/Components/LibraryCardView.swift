@@ -50,7 +50,7 @@ struct LibraryCardView: View {
                 Text(manga.title)
                     .font(.subheadline)
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

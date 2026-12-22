@@ -151,18 +151,19 @@ struct MangaDetailHeaderView: View {
             }
 
             if !manga.genres.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: DesignTokens.Spacing.small) {
-                        ForEach(manga.genres, id: \.self) { genre in
-                            Text(genre)
-                                .font(.caption)
-                                .padding(.horizontal, DesignTokens.Spacing.small)
-                                .padding(.vertical, 4)
-                                .background(.quaternary, in: .capsule)
-                        }
+                FlowLayout(
+                    horizontalSpacing: DesignTokens.Spacing.small,
+                    verticalSpacing: DesignTokens.Spacing.small
+                ) {
+                    ForEach(manga.genres, id: \.self) { genre in
+                        Text(genre)
+                            .font(.caption)
+                            .lineLimit(1)
+                            .padding(.horizontal, DesignTokens.Spacing.small)
+                            .padding(.vertical, 4)
+                            .background(.quaternary, in: .capsule)
                     }
                 }
-                .scrollIndicators(.hidden)
             }
         }
         .padding(.vertical, DesignTokens.Spacing.small)

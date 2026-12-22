@@ -102,7 +102,7 @@ struct GlobalSearchView: View {
                                     .frame(width: 96)
                                 Text(item.title)
                                     .font(.caption)
-                                    .lineLimit(2)
+                                    .lineLimit(2, reservesSpace: true)
                                     .frame(width: 96, alignment: .leading)
                                     .foregroundStyle(.primary)
                             }

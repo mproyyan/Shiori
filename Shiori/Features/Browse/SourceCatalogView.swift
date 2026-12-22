@@ -128,7 +128,7 @@ struct SourceCatalogView: View {
     }
 
     private var gridFeed: some View {
-        let columns = [GridItem(.adaptive(minimum: 110), spacing: 12)]
+        let columns = [GridItem(.adaptive(minimum: 110), spacing: 12, alignment: .top)]
         return ScrollView {
             LazyVGrid(columns: columns, spacing: 16) {
                 ForEach(Array(viewModel.entries.enumerated()), id: \.element.url) { idx, item in
@@ -150,8 +150,9 @@ struct SourceCatalogView: View {
                             }
                             Text(item.title)
                                 .font(.caption.weight(.medium))
-                                .lineLimit(2)
+                                .lineLimit(2, reservesSpace: true)
                                 .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .foregroundStyle(.primary)
                         }
                     }

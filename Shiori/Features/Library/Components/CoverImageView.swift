@@ -12,27 +12,32 @@ struct CoverImageView: View {
     @State private var loadedImage: UIImage?
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(.quaternary)
+        Color.clear
+            .aspectRatio(DesignTokens.Layout.coverAspectRatio, contentMode: .fit)
+            .overlay {
+                ZStack {
+                    Rectangle()
+                        .fill(.quaternary)
 
-            if let loadedImage {
-                Image(uiImage: loadedImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "book.closed")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                    if let loadedImage {
+                        Image(uiImage: loadedImage)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image(systemName: "book.closed")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
-        }
-        .aspectRatio(DesignTokens.Layout.coverAspectRatio, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: cornerRadius))
-        .accessibilityLabel("Cover for \(title)")
-        .task(id: urlString) {
-            await loadCover()
-        }
+            .clipped()
+            .clipShape(.rect(cornerRadius: cornerRadius))
+            .contentShape(.rect(cornerRadius: cornerRadius))
+            .accessibilityLabel("Cover for \(title)")
+            .task(id: urlString) {
+                await loadCover()
+            }
     }
 
     private func loadCover() async {

@@ -121,7 +121,7 @@ struct LibraryView: View {
 
     private func gridContent(isCompact: Bool) -> some View {
         let minWidth: Double = isCompact ? 105 : 155
-        let columns = [GridItem(.adaptive(minimum: minWidth, maximum: isCompact ? 140 : 210), spacing: DesignTokens.Spacing.small)]
+        let columns = [GridItem(.adaptive(minimum: minWidth, maximum: isCompact ? 140 : 210), spacing: DesignTokens.Spacing.small, alignment: .top)]
 
         return ScrollView {
             LazyVGrid(columns: columns, spacing: DesignTokens.Spacing.medium) {

@@ -62,8 +62,6 @@ struct MoreView: View {
             }
 
             Section("Upcoming Milestones") {
-                Label("Local Files", systemImage: "doc.zipper")
-                    .foregroundStyle(.secondary)
                 Label("Diagnostics", systemImage: "stethoscope")
                     .foregroundStyle(.secondary)
             }
