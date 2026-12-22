@@ -135,7 +135,9 @@ struct MigrationPersistenceTests {
         #expect(tgtChapters.first { $0.url == "/n/sp" }?.lastPageRead == 4)
         #expect(tgtChapters.first { $0.url == "/n/2" }?.isRead == false)
 
-        let tgtCategories = try await catRepo.fetchCategoryIDs(forMangaID: tgtID)
+        let tgtCategories = try await db.writer.read { dbConn in
+            try Int64.fetchAll(dbConn, sql: "SELECT category_id FROM manga_category WHERE manga_id = ?", arguments: [tgtID])
+        }
         #expect(tgtCategories.count == 2)
 
         let tgtBindings = try await trackerRepo.fetchBindings(mangaID: tgtID)
@@ -184,7 +186,10 @@ struct MigrationPersistenceTests {
         #expect(result.transferredTrackersCount == 1)
         #expect(try await mangaRepo.fetchManga(id: srcID)?.isFavorite == true)
         #expect(try await mangaRepo.fetchManga(id: tgtID)?.isFavorite == true)
-        #expect(try await catRepo.fetchCategoryIDs(forMangaID: tgtID).isEmpty)
+        let tgtCopyCategories = try await db.writer.read { dbConn in
+            try Int64.fetchAll(dbConn, sql: "SELECT category_id FROM manga_category WHERE manga_id = ?", arguments: [tgtID])
+        }
+        #expect(tgtCopyCategories.isEmpty)
         // Both source and target retain distinct tracker binding rows.
         #expect(try await trackerRepo.fetchBindings(mangaID: srcID).count == 1)
         #expect(try await trackerRepo.fetchBindings(mangaID: tgtID).count == 1)

@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import ShioriCore
 import ShioriPersistence
 @testable import ShioriSync
@@ -34,7 +35,6 @@ struct MangaMigrationServiceTests {
         let db = try DatabaseManager.makeInMemory()
         let mangaRepo = GRDBMangaRepository(databaseManager: db)
         let chapterRepo = GRDBChapterRepository(databaseManager: db)
-        let catRepo = GRDBCategoryRepository(databaseManager: db)
         let trackerRepo = GRDBTrackerRepository(databaseManager: db)
         let sourceRepo = GRDBSourceRepository(databaseManager: db)
         let migrationRepo = GRDBMigrationRepository(databaseManager: db)
@@ -138,7 +138,10 @@ struct MangaMigrationServiceTests {
         let targetChapters = try await chapterRepo.fetchChapters(mangaID: result.targetMangaID)
         #expect(targetChapters.first { $0.chapterNumber == 1.0 }?.isRead == true)
         #expect(targetChapters.first { $0.chapterNumber == 2.0 }?.isRead == false)
-        #expect(try await catRepo.fetchCategoryIDs(forMangaID: result.targetMangaID).count == 1)
+        let targetCatCount = try await db.writer.read { dbConn in
+            try Int.fetchOne(dbConn, sql: "SELECT COUNT(*) FROM manga_category WHERE manga_id = ?", arguments: [result.targetMangaID])
+        }
+        #expect(targetCatCount == 1)
         #expect(try await trackerRepo.fetchBindings(mangaID: result.targetMangaID).first?.serviceID == .kitsu)
         #expect(try await migrationRepo.fetchFavoritedManga(forSourceID: "mihon.987654321").isEmpty)
     }

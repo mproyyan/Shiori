@@ -36,7 +36,7 @@ final class MigrateSearchViewModel {
     private let clientProvider: @Sendable (String) async throws -> any SourceClient
     @ObservationIgnored private var activeSearchTask: Task<Void, Never>?
 
-    init(
+    convenience init(
         sourceMangaID: Int64,
         maxConcurrentSources: Int = 3,
         mangaRepository: any MangaRepository,
