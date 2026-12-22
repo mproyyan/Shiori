@@ -155,4 +155,27 @@ final class ShioriUITests: XCTestCase {
         app.alerts["Third-Party Extension Warning"].buttons["Cancel"].tap()
         app.buttons["Cancel"].tap()
     }
+
+    @MainActor
+    func testMilestone7UpdatesBackupTrackingAndDuplicatesNavigationFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory"]
+        app.launch()
+
+        app.tabBars.buttons["Updates"].tap()
+        XCTAssertTrue(app.navigationBars["Updates"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Recent Updates"].waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["More"].tap()
+        app.buttons["Backup & Restore"].tap()
+        XCTAssertTrue(app.navigationBars["Backup & Restore"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Tracking (AniList / MAL)"].tap()
+        XCTAssertTrue(app.navigationBars["Tracking"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Duplicate Finder"].tap()
+        XCTAssertTrue(app.navigationBars["Duplicate Finder"].waitForExistence(timeout: 5))
+    }
 }
