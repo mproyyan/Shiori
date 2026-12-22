@@ -237,4 +237,56 @@ struct RepositoryTests {
         #expect(filtered.first?.unreadCount == 7)
         #expect(filtered.first?.downloadedCount == 2)
     }
+
+    @Test("Deleting a category detaches it without removing manga, and unfavoriting detaches all categories")
+    func categoryDeletionAndUnfavoriteDetachCategories() async throws {
+        let manager = try DatabaseManager.makeInMemory()
+        let catRepo = GRDBCategoryRepository(databaseManager: manager)
+        let mangaRepo = GRDBMangaRepository(databaseManager: manager)
+        let chapterRepo = GRDBChapterRepository(databaseManager: manager)
+        let historyRepo = GRDBHistoryRepository(databaseManager: manager)
+
+        let reading = try await catRepo.createCategory(name: "Reading")
+        let action = try await catRepo.createCategory(name: "Action")
+        let readingID = try #require(reading.id)
+        let actionID = try #require(action.id)
+
+        let manga = try await mangaRepo.upsertManga(
+            Manga(sourceID: "fixture", url: "/detach", title: "Detach Test", isFavorite: true)
+        )
+        let mangaID = try #require(manga.id)
+        _ = try await chapterRepo.mergeRemoteChapters(mangaID: mangaID, chapters: [
+            RemoteChapterDTO(url: "/detach/1", name: "Ch 1", chapterNumber: 1)
+        ])
+        let ch1ID = try #require(try await chapterRepo.fetchChapters(mangaID: mangaID).first?.id)
+        try await chapterRepo.updateProgress(chapterID: ch1ID, lastPage: 5, totalPages: 12, isRead: false)
+        try await historyRepo.recordRead(mangaID: mangaID, chapterID: ch1ID, at: .now)
+
+        try await catRepo.assignCategories(mangaID: mangaID, categoryIDs: [readingID, actionID])
+
+        // 1. Delete Reading category -> detaches only Reading; manga stays favorited and attached to Action.
+        try await catRepo.deleteCategory(id: readingID)
+        #expect(try await mangaRepo.fetchManga(id: mangaID)?.isFavorite == true)
+
+        var remainingIDs: Set<Int64> = []
+        for try await batch in catRepo.observeCategoryIDs(forMangaID: mangaID) {
+            remainingIDs = batch
+            break
+        }
+        #expect(remainingIDs == [actionID])
+
+        // 2. Remove manga from library -> detaches all remaining categories while retaining chapters & progress.
+        try await mangaRepo.setFavorite(mangaID: mangaID, isFavorite: false, categoryIDs: nil)
+        #expect(try await mangaRepo.fetchManga(id: mangaID)?.isFavorite == false)
+
+        var afterUnfavoriteIDs: Set<Int64> = [actionID]
+        for try await batch in catRepo.observeCategoryIDs(forMangaID: mangaID) {
+            afterUnfavoriteIDs = batch
+            break
+        }
+        #expect(afterUnfavoriteIDs.isEmpty)
+
+        let chapters = try await chapterRepo.fetchChapters(mangaID: mangaID)
+        #expect(chapters.first?.lastPageRead == 5)
+    }
 }

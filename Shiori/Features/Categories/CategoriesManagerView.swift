@@ -27,13 +27,22 @@ struct CategoriesManagerView: View {
                         Label(category.name, systemImage: "folder")
                             .foregroundStyle(.primary)
                     }
-                    .swipeActions {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            pendingDeletion = category
+                        }
+                    }
+                    .contextMenu {
+                        Button("Rename", systemImage: "pencil") {
+                            viewModel.beginRename(category)
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             pendingDeletion = category
                         }
                     }
                 }
                 .onMove(perform: handleMove)
+                .onDelete(perform: handleDelete)
             }
         }
         .navigationTitle("Categories")
@@ -46,10 +55,10 @@ struct CategoriesManagerView: View {
             }
         }
         .sheet(isPresented: $isShowingAddSheet) {
-            categoryNameSheet(title: "New Category", confirmTitle: "Create", onSave: saveNewCategory)
+            categoryNameSheet(title: "New Category", confirmTitle: "Create", editingCategory: nil, onSave: saveNewCategory)
         }
-        .sheet(item: $viewModel.editingCategory) { _ in
-            categoryNameSheet(title: "Rename Category", confirmTitle: "Save", onSave: saveRename)
+        .sheet(item: $viewModel.editingCategory) { category in
+            categoryNameSheet(title: "Rename Category", confirmTitle: "Save", editingCategory: category, onSave: saveRename)
         }
         .confirmationDialog(
             "Delete Category?",
@@ -65,7 +74,7 @@ struct CategoriesManagerView: View {
             }
         } message: {
             if let name = pendingDeletion?.name {
-                Text("Removing \"\(name)\" will not delete any manga from your library.")
+                Text("Deleting \"\(name)\" will detach it from any assigned manga without removing them from your library.")
             }
         }
         .task {
@@ -79,6 +88,7 @@ struct CategoriesManagerView: View {
     private func categoryNameSheet(
         title: String,
         confirmTitle: String,
+        editingCategory: ShioriCore.Category?,
         onSave: @escaping () -> Void
     ) -> some View {
         NavigationStack {
@@ -90,6 +100,16 @@ struct CategoriesManagerView: View {
                     if let error = viewModel.validationError {
                         Text(error)
                             .foregroundStyle(.red)
+                    }
+                }
+
+                if let editingCategory {
+                    Section {
+                        Button("Delete Category", role: .destructive) {
+                            viewModel.editingCategory = nil
+                            viewModel.clearError()
+                            pendingDeletion = editingCategory
+                        }
                     }
                 }
             }
@@ -107,7 +127,7 @@ struct CategoriesManagerView: View {
                 }
             }
         }
-        .presentationDetents([.height(220)])
+        .presentationDetents([.height(editingCategory == nil ? 220 : 300)])
     }
 
     private func openAddSheet() {
@@ -134,6 +154,11 @@ struct CategoriesManagerView: View {
         Task {
             await viewModel.moveCategories(from: source, to: destination)
         }
+    }
+
+    private func handleDelete(at offsets: IndexSet) {
+        guard let index = offsets.first, viewModel.categories.indices.contains(index) else { return }
+        pendingDeletion = viewModel.categories[index]
     }
 
     private func confirmDelete() {

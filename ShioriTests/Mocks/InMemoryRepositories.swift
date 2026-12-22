@@ -204,6 +204,9 @@ actor InMemoryCategoryRepository: CategoryRepository {
 
     func deleteCategory(id: Int64) async throws {
         items.removeAll { $0.id == id }
+        for mangaID in Array(assignments.keys) {
+            assignments[mangaID]?.remove(id)
+        }
     }
 
     func assignCategories(mangaID: Int64, categoryIDs: [Int64]) async throws {

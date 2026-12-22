@@ -92,7 +92,8 @@ public struct GRDBCategoryRepository: CategoryRepository, Sendable {
 
     public func deleteCategory(id: Int64) async throws {
         try await writer.write { db in
-            // Foreign key cascade clears `manga_category` only; `manga` rows remain intact.
+            // Detach category from any assigned manga explicitly alongside FK cascade; `manga` rows remain intact.
+            try db.execute(sql: "DELETE FROM manga_category WHERE category_id = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM category WHERE id = ?", arguments: [id])
         }
     }

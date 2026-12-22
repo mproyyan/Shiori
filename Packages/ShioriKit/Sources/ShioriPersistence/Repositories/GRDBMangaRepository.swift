@@ -99,9 +99,14 @@ public struct GRDBMangaRepository: MangaRepository, Sendable {
                     arguments: [dateAdded, mangaID]
                 )
             } else {
-                // Retain chapters and reading history so re-favoriting restores progress.
+                // Retain chapters and reading history so re-favoriting restores progress,
+                // while detaching the manga from all categories.
                 try db.execute(
                     sql: "UPDATE manga SET is_favorite = 0 WHERE id = ?",
+                    arguments: [mangaID]
+                )
+                try db.execute(
+                    sql: "DELETE FROM manga_category WHERE manga_id = ?",
                     arguments: [mangaID]
                 )
             }
