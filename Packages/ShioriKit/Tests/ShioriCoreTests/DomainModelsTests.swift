@@ -159,4 +159,29 @@ struct DomainModelsTests {
             _ = status.domainStatus
         }
     }
+
+    @Test("TrackerServiceID includes AniList, MAL, Kitsu, and MangaUpdates with Mihon syncIds")
+    func trackerServiceIDMetadataAndMihonSyncIDs() {
+        #expect(TrackerServiceID.allCases == [.anilist, .myanimelist, .kitsu, .mangaupdates])
+        #expect(TrackerServiceID.anilist.displayName == "AniList")
+        #expect(TrackerServiceID.myanimelist.displayName == "MyAnimeList")
+        #expect(TrackerServiceID.kitsu.displayName == "Kitsu")
+        #expect(TrackerServiceID.mangaupdates.displayName == "MangaUpdates")
+
+        #expect(TrackerServiceID.anilist.usesCredentialLogin == false)
+        #expect(TrackerServiceID.myanimelist.usesCredentialLogin == false)
+        #expect(TrackerServiceID.kitsu.usesCredentialLogin == true)
+        #expect(TrackerServiceID.mangaupdates.usesCredentialLogin == true)
+
+        #expect(TrackerServiceID.myanimelist.mihonSyncID == 1)
+        #expect(TrackerServiceID.anilist.mihonSyncID == 2)
+        #expect(TrackerServiceID.kitsu.mihonSyncID == 3)
+        #expect(TrackerServiceID.mangaupdates.mihonSyncID == 7)
+
+        #expect(TrackerServiceID.from(mihonSyncID: 1) == .myanimelist)
+        #expect(TrackerServiceID.from(mihonSyncID: 2) == .anilist)
+        #expect(TrackerServiceID.from(mihonSyncID: 3) == .kitsu)
+        #expect(TrackerServiceID.from(mihonSyncID: 7) == .mangaupdates)
+        #expect(TrackerServiceID.from(mihonSyncID: 99) == nil)
+    }
 }

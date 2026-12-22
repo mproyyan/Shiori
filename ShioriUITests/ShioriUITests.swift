@@ -171,8 +171,16 @@ final class ShioriUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Backup & Restore"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
 
-        app.buttons["Tracking (AniList / MAL)"].tap()
+        app.buttons["Tracking"].tap()
         XCTAssertTrue(app.navigationBars["Tracking"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["AniList"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["MyAnimeList"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Kitsu"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["MangaUpdates"].waitForExistence(timeout: 5))
+
+        app.buttons["tracker-connect-kitsu"].tap()
+        XCTAssertTrue(app.navigationBars["Sign in to Kitsu"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Duplicate Finder"].tap()

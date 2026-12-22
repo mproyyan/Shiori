@@ -196,6 +196,24 @@ struct BackupAndTachibkTests {
                 t.writeFloatField(tag: 8, value: 9.0)
                 t.writeInt32Field(tag: 9, value: 1)
             }
+            // tag 18: tracking (Kitsu syncId=3)
+            m.writeMessageField(tag: 18) { t in
+                t.writeInt32Field(tag: 1, value: 3)
+                t.writeInt64Field(tag: 3, value: 56355)
+                t.writeStringField(tag: 5, value: "Sousou no Frieren")
+                t.writeFloatField(tag: 6, value: 2.0)
+                t.writeFloatField(tag: 8, value: 8.5)
+                t.writeInt32Field(tag: 9, value: 1)
+            }
+            // tag 18: tracking (MangaUpdates syncId=7)
+            m.writeMessageField(tag: 18) { t in
+                t.writeInt32Field(tag: 1, value: 7)
+                t.writeInt64Field(tag: 3, value: 66296374554)
+                t.writeStringField(tag: 5, value: "Sousou no Frieren")
+                t.writeFloatField(tag: 6, value: 3.0)
+                t.writeFloatField(tag: 8, value: 9.0)
+                t.writeInt32Field(tag: 9, value: 1)
+            }
             // tag 18: unsupported tracker syncId=99 (must warn, not crash)
             m.writeMessageField(tag: 18) { t in
                 t.writeInt32Field(tag: 1, value: 99)
@@ -214,12 +232,12 @@ struct BackupAndTachibkTests {
         #expect(preview.format == .tachibk)
         #expect(preview.mangaCount == 1)
         #expect(preview.chapterCount == 1)
-        #expect(preview.trackingCount == 1)
+        #expect(preview.trackingCount == 3)
         #expect(preview.unmappedSources.contains(where: { $0.contains("Old Android Source") }))
 
         let report = try await service.restoreBackup(data: tachibkData, mode: .merge)
         #expect(report.importedManga == 1)
-        #expect(report.importedTrackers == 1)
+        #expect(report.importedTrackers == 3)
         #expect(report.warnings.count == 1)
 
         let source = try await GRDBSourceRepository(databaseManager: db).fetchSource(id: "mihon.987654321")
