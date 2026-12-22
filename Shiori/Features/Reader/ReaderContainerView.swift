@@ -1,5 +1,6 @@
 import ShioriCore
 import ShioriReader
+import ShioriSync
 import ShioriUI
 import SwiftUI
 
@@ -19,7 +20,8 @@ struct ReaderContainerView: View {
         historyRepository: any HistoryRepository,
         settingsStore: any AppSettingsStore,
         pageSourceFactory: any PageSourceFactory,
-        pageImagePipeline: PageImagePipeline
+        pageImagePipeline: PageImagePipeline,
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil
     ) {
         _viewModel = State(
             initialValue: ReaderViewModel(
@@ -31,7 +33,8 @@ struct ReaderContainerView: View {
                 historyRepository: historyRepository,
                 settingsStore: settingsStore,
                 pageSourceFactory: pageSourceFactory,
-                pageImagePipeline: pageImagePipeline
+                pageImagePipeline: pageImagePipeline,
+                trackerSyncCoordinator: trackerSyncCoordinator
             )
         )
     }

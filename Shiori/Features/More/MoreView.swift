@@ -23,6 +23,13 @@ struct MoreView: View {
                         .foregroundStyle(.primary)
                 }
 
+                Button {
+                    onNavigate(.duplicateFinder)
+                } label: {
+                    Label("Duplicate Finder", systemImage: "doc.on.doc")
+                        .foregroundStyle(.primary)
+                }
+
                 Button(action: triggerImport) {
                     Label(
                         viewModel.isImporting ? "Importing Sample Library…" : "Import Sample Library",
@@ -30,6 +37,22 @@ struct MoreView: View {
                     )
                 }
                 .disabled(viewModel.isImporting)
+            }
+
+            Section("Data & Sync") {
+                Button {
+                    onNavigate(.backupSettings)
+                } label: {
+                    Label("Backup & Restore", systemImage: "externaldrive")
+                        .foregroundStyle(.primary)
+                }
+
+                Button {
+                    onNavigate(.trackingSettings)
+                } label: {
+                    Label("Tracking (AniList / MAL)", systemImage: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(.primary)
+                }
             }
 
             Section("Extensions") {
@@ -43,10 +66,6 @@ struct MoreView: View {
 
             Section("Upcoming Milestones") {
                 Label("Downloads", systemImage: "arrow.down.circle")
-                    .foregroundStyle(.secondary)
-                Label("Backup & Restore", systemImage: "externaldrive")
-                    .foregroundStyle(.secondary)
-                Label("Tracking (AniList / MAL)", systemImage: "arrow.triangle.2.circlepath")
                     .foregroundStyle(.secondary)
                 Label("Local Files", systemImage: "doc.zipper")
                     .foregroundStyle(.secondary)

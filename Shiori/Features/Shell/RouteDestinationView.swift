@@ -22,6 +22,8 @@ struct RouteDestinationView: View {
                     historyRepository: historyRepo,
                     sourceClientRegistry: environment.sourceClientRegistry,
                     sourceCookieStore: environment.sourceCookieStore,
+                    trackerRepository: environment.trackerRepository,
+                    trackerSyncCoordinator: environment.trackerSyncCoordinator,
                     onOpenReader: { mID, chID, initialPage in
                         coordinator?.openReader(mangaID: mID, chapterID: chID, initialPage: initialPage)
                     }
@@ -73,6 +75,46 @@ struct RouteDestinationView: View {
         case .categoriesManager:
             if let categoryRepo = environment?.categoryRepository {
                 CategoriesManagerView(categoryRepository: categoryRepo)
+            } else {
+                placeholderView
+            }
+
+        case .duplicateFinder:
+            if let environment,
+               let mangaRepo = environment.mangaRepository,
+               let chapterRepo = environment.chapterRepository,
+               let trackerRepo = environment.trackerRepository {
+                DuplicateFinderView(
+                    mangaRepository: mangaRepo,
+                    chapterRepository: chapterRepo,
+                    trackerRepository: trackerRepo,
+                    onOpenManga: { mangaID in
+                        coordinator?.push(.mangaDetail(mangaID: mangaID))
+                    }
+                )
+            } else {
+                placeholderView
+            }
+
+        case .backupSettings:
+            if let environment, let backupService = environment.backupService {
+                BackupRestoreView(
+                    backupService: backupService,
+                    settingsStore: environment.settingsStore
+                )
+            } else {
+                placeholderView
+            }
+
+        case .trackingSettings:
+            if let environment,
+               let trackerRepo = environment.trackerRepository,
+               let trackerCoordinator = environment.trackerSyncCoordinator {
+                TrackingSettingsView(
+                    trackerRepository: trackerRepo,
+                    coordinator: trackerCoordinator,
+                    settingsStore: environment.settingsStore
+                )
             } else {
                 placeholderView
             }

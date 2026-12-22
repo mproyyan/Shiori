@@ -17,7 +17,7 @@ struct RootTabView: View {
 
             Tab(AppTab.updates.title, systemImage: AppTab.updates.systemImage, value: AppTab.updates) {
                 NavigationStack(path: $coordinator.updatesPath) {
-                    TabPlaceholderView(tab: .updates)
+                    updatesRoot
                         .navigationDestination(for: AppRoute.self, destination: RouteDestinationView.init)
                 }
             }
@@ -64,11 +64,34 @@ struct RootTabView: View {
                     historyRepository: historyRepo,
                     settingsStore: environment.settingsStore,
                     pageSourceFactory: environment.pageSourceFactory,
-                    pageImagePipeline: environment.pageImagePipeline
+                    pageImagePipeline: environment.pageImagePipeline,
+                    trackerSyncCoordinator: environment.trackerSyncCoordinator
                 )
             } else {
                 ReaderPlaceholderView(item: item)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var updatesRoot: some View {
+        if let environment,
+           let trackerRepo = environment.trackerRepository,
+           let chapterRepo = environment.chapterRepository {
+            UpdatesView(
+                trackerRepository: trackerRepo,
+                chapterRepository: chapterRepo,
+                libraryUpdater: environment.libraryUpdater,
+                settingsStore: environment.settingsStore,
+                onSelectManga: { mangaID in
+                    coordinator.push(.mangaDetail(mangaID: mangaID), in: .updates)
+                },
+                onOpenChapter: { mangaID, chapterID in
+                    coordinator.openReader(mangaID: mangaID, chapterID: chapterID)
+                }
+            )
+        } else {
+            TabPlaceholderView(tab: .updates)
         }
     }
 

@@ -1,11 +1,14 @@
 import ShioriCore
 import ShioriExtensions
+import ShioriSync
 import SwiftUI
 
 /// Full Manga Detail screen featuring metadata header, favorite/category actions, and chapter list management.
 struct MangaDetailView: View {
     @State private var viewModel: MangaDetailViewModel
     private let sourceCookieStore: SourceCookieStore?
+    private let trackerRepository: (any TrackerRepository)?
+    private let trackerSyncCoordinator: TrackerSyncCoordinator?
     let onOpenReader: (Int64, Int64, Int?) -> Void
 
     init(
@@ -16,6 +19,8 @@ struct MangaDetailView: View {
         historyRepository: any HistoryRepository,
         sourceClientRegistry: SourceClientRegistry? = nil,
         sourceCookieStore: SourceCookieStore? = nil,
+        trackerRepository: (any TrackerRepository)? = nil,
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
         onOpenReader: @escaping (Int64, Int64, Int?) -> Void
     ) {
         _viewModel = State(
@@ -26,10 +31,13 @@ struct MangaDetailView: View {
                 categoryRepository: categoryRepository,
                 historyRepository: historyRepository,
                 sourceClientRegistry: sourceClientRegistry,
-                sourceCookieStore: sourceCookieStore
+                sourceCookieStore: sourceCookieStore,
+                trackerSyncCoordinator: trackerSyncCoordinator
             )
         )
         self.sourceCookieStore = sourceCookieStore
+        self.trackerRepository = trackerRepository
+        self.trackerSyncCoordinator = trackerSyncCoordinator
         self.onOpenReader = onOpenReader
     }
 
@@ -99,6 +107,11 @@ struct MangaDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if trackerRepository != nil && trackerSyncCoordinator != nil {
+                    Button("Track", systemImage: "arrow.triangle.2.circlepath") {
+                        viewModel.isShowingTrackingSheet = true
+                    }
+                }
                 Button("Filter Chapters", systemImage: "line.3.horizontal.decrease.circle") {
                     viewModel.isShowingFilterSheet = true
                 }
@@ -133,6 +146,16 @@ struct MangaDetailView: View {
                 initialSelection: viewModel.assignedCategoryIDs
             ) { selection in
                 Task { await viewModel.saveCategoryAssignments(selection) }
+            }
+        }
+        .sheet(isPresented: $viewModel.isShowingTrackingSheet) {
+            if let trackerRepository, let trackerSyncCoordinator {
+                TrackingSheetView(
+                    mangaID: viewModel.mangaID,
+                    mangaTitle: viewModel.manga?.title ?? "",
+                    trackerRepository: trackerRepository,
+                    coordinator: trackerSyncCoordinator
+                )
             }
         }
         .fullScreenCover(isPresented: $viewModel.isShowingCoverPreview) {

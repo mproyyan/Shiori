@@ -5,6 +5,7 @@ import ShioriExtensions
 import ShioriJSRuntime
 import ShioriPersistence
 import ShioriReader
+import ShioriSync
 
 /// Root dependency container injected via SwiftUI environment.
 @MainActor
@@ -16,6 +17,11 @@ final class AppEnvironment {
     let categoryRepository: (any CategoryRepository)?
     let historyRepository: (any HistoryRepository)?
     let sourceRepository: (any SourceRepository)?
+    let trackerRepository: (any TrackerRepository)?
+    let trackerTokenStore: any TrackerTokenStore
+    let backupService: BackupService?
+    let trackerSyncCoordinator: TrackerSyncCoordinator?
+    let libraryUpdater: LibraryUpdater?
     let extensionRepoRepository: (any ExtensionRepoRepository)?
     let installedExtensionRepository: (any InstalledExtensionRepository)?
     let extensionRepoService: ExtensionRepoService?
@@ -43,6 +49,11 @@ final class AppEnvironment {
         categoryRepository: (any CategoryRepository)? = nil,
         historyRepository: (any HistoryRepository)? = nil,
         sourceRepository: (any SourceRepository)? = nil,
+        trackerRepository: (any TrackerRepository)? = nil,
+        trackerTokenStore: any TrackerTokenStore = InMemoryTrackerTokenStore(),
+        backupService: BackupService? = nil,
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
+        libraryUpdater: LibraryUpdater? = nil,
         extensionRepoRepository: (any ExtensionRepoRepository)? = nil,
         installedExtensionRepository: (any InstalledExtensionRepository)? = nil,
         extensionRepoService: ExtensionRepoService? = nil,
@@ -67,6 +78,11 @@ final class AppEnvironment {
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
         self.sourceRepository = sourceRepository
+        self.trackerRepository = trackerRepository
+        self.trackerTokenStore = trackerTokenStore
+        self.backupService = backupService
+        self.trackerSyncCoordinator = trackerSyncCoordinator
+        self.libraryUpdater = libraryUpdater
         self.extensionRepoRepository = extensionRepoRepository
         self.installedExtensionRepository = installedExtensionRepository
         self.extensionRepoService = extensionRepoService
@@ -172,15 +188,50 @@ final class AppEnvironment {
                 clientRegistry: clientRegistry,
                 httpSession: sourceHTTPSession
             )
+            let chapterRepo = GRDBChapterRepository(databaseManager: manager)
+            let trackerRepo = GRDBTrackerRepository(databaseManager: manager)
+            let tokenStore: any TrackerTokenStore = useInMemory
+                ? InMemoryTrackerTokenStore()
+                : KeychainTrackerTokenStore()
+            let aniListClient = AniListClient(tokenStore: tokenStore)
+            let malClient = MALClient(
+                tokenStore: tokenStore,
+                clientIDProvider: { settingsStore.loadSettings().syncSettings.malClientID }
+            )
+            let trackerCoordinator = TrackerSyncCoordinator(
+                trackerRepository: trackerRepo,
+                tokenStore: tokenStore,
+                clients: [.anilist: aniListClient, .myanimelist: malClient],
+                conflictPolicyProvider: { settingsStore.loadSettings().syncSettings.trackerConflictPolicy }
+            )
+            let backupsDir = useInMemory
+                ? FileManager.default.temporaryDirectory
+                    .appending(path: "ShioriUITestBackups-\(UUID().uuidString)", directoryHint: .isDirectory)
+                : URL.documentsDirectory.appending(path: "Backups", directoryHint: .isDirectory)
+            let backupService = BackupService(
+                databaseManager: manager,
+                settingsStore: settingsStore,
+                backupsDirectory: backupsDir
+            )
+            let libraryUpdater = LibraryUpdater(
+                databaseManager: manager,
+                chapterRepository: chapterRepo,
+                clientRegistry: clientRegistry
+            )
             let importer = FixtureImporter(databaseManager: manager, fixturesDirectory: fixturesDir)
 
             return AppEnvironment(
                 settingsStore: settingsStore,
                 mangaRepository: GRDBMangaRepository(databaseManager: manager),
-                chapterRepository: GRDBChapterRepository(databaseManager: manager),
+                chapterRepository: chapterRepo,
                 categoryRepository: GRDBCategoryRepository(databaseManager: manager),
                 historyRepository: GRDBHistoryRepository(databaseManager: manager),
                 sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                trackerRepository: trackerRepo,
+                trackerTokenStore: tokenStore,
+                backupService: backupService,
+                trackerSyncCoordinator: trackerCoordinator,
+                libraryUpdater: libraryUpdater,
                 extensionRepoRepository: repoRepository,
                 installedExtensionRepository: installedRepository,
                 extensionRepoService: repoService,

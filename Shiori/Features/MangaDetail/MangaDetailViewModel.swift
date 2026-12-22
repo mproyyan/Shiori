@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import ShioriCore
 import ShioriExtensions
+import ShioriSync
 
 /// MVVM ViewModel backing the Manga Detail screen and chapter list management.
 @MainActor
@@ -14,6 +15,7 @@ final class MangaDetailViewModel {
     private let historyRepository: any HistoryRepository
     private let sourceClientRegistry: SourceClientRegistry?
     private let sourceCookieStore: SourceCookieStore?
+    private let trackerSyncCoordinator: TrackerSyncCoordinator?
 
     var manga: Manga?
     var chapters: [Chapter] = []
@@ -26,6 +28,7 @@ final class MangaDetailViewModel {
     var isShowingFilterSheet = false
     var isShowingCategorySheet = false
     var isShowingCoverPreview = false
+    var isShowingTrackingSheet = false
     var isSynopsisExpanded = false
     var isRefreshingFromSource = false
     var refreshBanner: String?
@@ -72,7 +75,8 @@ final class MangaDetailViewModel {
         categoryRepository: any CategoryRepository,
         historyRepository: any HistoryRepository,
         sourceClientRegistry: SourceClientRegistry? = nil,
-        sourceCookieStore: SourceCookieStore? = nil
+        sourceCookieStore: SourceCookieStore? = nil,
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil
     ) {
         self.mangaID = mangaID
         self.mangaRepository = mangaRepository
@@ -81,6 +85,7 @@ final class MangaDetailViewModel {
         self.historyRepository = historyRepository
         self.sourceClientRegistry = sourceClientRegistry
         self.sourceCookieStore = sourceCookieStore
+        self.trackerSyncCoordinator = trackerSyncCoordinator
     }
 
     func startObserving() {
@@ -172,6 +177,9 @@ final class MangaDetailViewModel {
         guard let id = chapter.id else { return }
         do {
             try await chapterRepository.setRead(chapterIDs: [id], isRead: isRead)
+            if isRead {
+                await trackerSyncCoordinator?.onChapterCompleted(mangaID: mangaID, chapterNumber: chapter.chapterNumber)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

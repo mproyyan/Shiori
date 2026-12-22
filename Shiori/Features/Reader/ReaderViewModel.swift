@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import ShioriCore
 import ShioriReader
+import ShioriSync
 
 /// MVVM ViewModel coordinating reader state, page loading, preloading, progress auto-save, and chapter transitions.
 @MainActor
@@ -16,6 +17,7 @@ final class ReaderViewModel {
     private let historyRepository: any HistoryRepository
     private let settingsStore: any AppSettingsStore
     private let pageSourceFactory: any PageSourceFactory
+    private let trackerSyncCoordinator: TrackerSyncCoordinator?
     let pageImagePipeline: PageImagePipeline
 
     var manga: Manga?
@@ -76,7 +78,8 @@ final class ReaderViewModel {
         historyRepository: any HistoryRepository,
         settingsStore: any AppSettingsStore,
         pageSourceFactory: any PageSourceFactory,
-        pageImagePipeline: PageImagePipeline
+        pageImagePipeline: PageImagePipeline,
+        trackerSyncCoordinator: TrackerSyncCoordinator? = nil
     ) {
         self.mangaID = mangaID
         self.initialChapterID = chapterID
@@ -87,6 +90,7 @@ final class ReaderViewModel {
         self.settingsStore = settingsStore
         self.pageSourceFactory = pageSourceFactory
         self.pageImagePipeline = pageImagePipeline
+        self.trackerSyncCoordinator = trackerSyncCoordinator
         self.settings = settingsStore.loadSettings().readerSettings
     }
 
@@ -230,6 +234,7 @@ final class ReaderViewModel {
         }
 
         do {
+            let wasRead = chapter.isRead
             try await chapterRepository.updateProgress(
                 chapterID: chapterID,
                 lastPage: currentPageIndex,
@@ -245,6 +250,12 @@ final class ReaderViewModel {
             currentChapter = chapter
             if let idx = orderedChapters.firstIndex(where: { $0.id == chapterID }) {
                 orderedChapters[idx] = chapter
+            }
+            if shouldMarkRead && !wasRead {
+                await trackerSyncCoordinator?.onChapterCompleted(
+                    mangaID: mangaID,
+                    chapterNumber: chapter.chapterNumber
+                )
             }
         } catch {
             errorMessage = error.localizedDescription
