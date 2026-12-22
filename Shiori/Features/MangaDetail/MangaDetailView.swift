@@ -11,6 +11,7 @@ struct MangaDetailView: View {
     private let trackerRepository: (any TrackerRepository)?
     private let trackerSyncCoordinator: TrackerSyncCoordinator?
     let onOpenReader: (Int64, Int64, Int?) -> Void
+    let onMigrate: ((Int64) -> Void)?
 
     init(
         mangaID: Int64,
@@ -25,7 +26,8 @@ struct MangaDetailView: View {
         trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
         downloadRepository: (any DownloadRepository)? = nil,
         downloadCoordinator: DownloadCoordinator? = nil,
-        onOpenReader: @escaping (Int64, Int64, Int?) -> Void
+        onOpenReader: @escaping (Int64, Int64, Int?) -> Void,
+        onMigrate: ((Int64) -> Void)? = nil
     ) {
         _viewModel = State(
             initialValue: MangaDetailViewModel(
@@ -46,6 +48,7 @@ struct MangaDetailView: View {
         self.trackerRepository = trackerRepository
         self.trackerSyncCoordinator = trackerSyncCoordinator
         self.onOpenReader = onOpenReader
+        self.onMigrate = onMigrate
     }
 
     var body: some View {
@@ -69,11 +72,43 @@ struct MangaDetailView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                if viewModel.isSourceDisabled {
+                if manga.sourceID.hasPrefix("mihon.") {
                     Section {
-                        Label("Source disabled. Enable this extension to refresh chapters.", systemImage: "pause.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Image(systemName: "arrow.left.arrow.right.circle.fill")
+                                .foregroundStyle(.orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Unmapped Mihon Import")
+                                    .font(.caption.weight(.semibold))
+                                Text("Migrate this entry to an installed Shiori extension to read and update chapters.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let onMigrate {
+                                Button("Migrate") {
+                                    onMigrate(viewModel.mangaID)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                } else if viewModel.isSourceDisabled {
+                    Section {
+                        HStack {
+                            Label("Source disabled. Enable this extension to refresh chapters.", systemImage: "pause.circle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if let onMigrate {
+                                Button("Migrate") {
+                                    onMigrate(viewModel.mangaID)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        }
                     }
                 }
 
@@ -128,6 +163,12 @@ struct MangaDetailView: View {
                             Task { await viewModel.downloadNextUnread(count: nil) }
                         }
                     }
+                }
+                if let onMigrate {
+                    Button("Migrate", systemImage: "arrow.left.arrow.right") {
+                        onMigrate(viewModel.mangaID)
+                    }
+                    .accessibilityIdentifier("manga-detail-migrate-button")
                 }
                 if trackerRepository != nil && trackerSyncCoordinator != nil {
                     Button("Track", systemImage: "arrow.triangle.2.circlepath") {

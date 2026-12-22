@@ -124,12 +124,14 @@ struct RootTabView: View {
         if let environment,
            let sourceRepo = environment.sourceRepository,
            let installedRepo = environment.installedExtensionRepository,
+           let migrationRepo = environment.migrationRepository,
            let repoService = environment.extensionRepoService,
            let installer = environment.extensionInstaller,
            let clientRegistry = environment.sourceClientRegistry {
             BrowseView(
                 sourceRepository: sourceRepo,
                 installedRepository: installedRepo,
+                migrationRepository: migrationRepo,
                 repoService: repoService,
                 installer: installer,
                 clientRegistry: clientRegistry,
@@ -138,6 +140,9 @@ struct RootTabView: View {
                 },
                 onSelectExtension: { extensionID in
                     coordinator.push(.extensionDetail(extensionID: extensionID), in: .browse)
+                },
+                onSelectMigrateSource: { sourceID in
+                    coordinator.push(.migrateSource(sourceID: sourceID), in: .browse)
                 },
                 onOpenRepos: {
                     coordinator.push(.extensionRepos, in: .browse)

@@ -5,6 +5,8 @@ enum AppRoute: Hashable, Sendable {
     case mangaDetail(mangaID: Int64)
     case sourceCatalog(sourceID: String)
     case globalSearch(initialQuery: String)
+    case migrateSource(sourceID: String)
+    case migrateSearch(mangaID: Int64)
     case extensionDetail(extensionID: String)
     case extensionRepos
     case downloadQueue
@@ -21,6 +23,8 @@ enum AppRoute: Hashable, Sendable {
         case .mangaDetail: String(localized: "Manga Detail")
         case .sourceCatalog: String(localized: "Source Catalog")
         case .globalSearch: String(localized: "Global Search")
+        case .migrateSource: String(localized: "Migrate")
+        case .migrateSearch: String(localized: "Migrate Manga")
         case .extensionDetail: String(localized: "Extension Detail")
         case .extensionRepos: String(localized: "Extension Repositories")
         case .downloadQueue: String(localized: "Downloads")

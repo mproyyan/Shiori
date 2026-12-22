@@ -29,6 +29,9 @@ struct RouteDestinationView: View {
                     downloadCoordinator: environment.downloadCoordinator,
                     onOpenReader: { mID, chID, initialPage in
                         coordinator?.openReader(mangaID: mID, chapterID: chID, initialPage: initialPage)
+                    },
+                    onMigrate: { mID in
+                        coordinator?.push(.migrateSearch(mangaID: mID))
                     }
                 )
             } else {
@@ -69,6 +72,42 @@ struct RouteDestinationView: View {
                     },
                     onOpenSource: { sourceID in
                         coordinator?.push(.sourceCatalog(sourceID: sourceID))
+                    }
+                )
+            } else {
+                placeholderView
+            }
+
+        case .migrateSource(let sourceID):
+            if let environment,
+               let migrationRepo = environment.migrationRepository,
+               let sourceRepo = environment.sourceRepository {
+                MigrateSourceMangaView(
+                    sourceID: sourceID,
+                    migrationRepository: migrationRepo,
+                    sourceRepository: sourceRepo,
+                    onSelectManga: { mangaID in
+                        coordinator?.push(.migrateSearch(mangaID: mangaID))
+                    }
+                )
+            } else {
+                placeholderView
+            }
+
+        case .migrateSearch(let mangaID):
+            if let environment,
+               let mangaRepo = environment.mangaRepository,
+               let sourceRepo = environment.sourceRepository,
+               let clientRegistry = environment.sourceClientRegistry,
+               let migrationService = environment.mangaMigrationService {
+                MigrateSearchView(
+                    sourceMangaID: mangaID,
+                    mangaRepository: mangaRepo,
+                    sourceRepository: sourceRepo,
+                    clientRegistry: clientRegistry,
+                    migrationService: migrationService,
+                    onOpenMigratedManga: { targetID in
+                        coordinator?.push(.mangaDetail(mangaID: targetID))
                     }
                 )
             } else {

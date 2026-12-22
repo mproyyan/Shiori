@@ -19,6 +19,8 @@ final class AppEnvironment {
     let categoryRepository: (any CategoryRepository)?
     let historyRepository: (any HistoryRepository)?
     let sourceRepository: (any SourceRepository)?
+    let migrationRepository: (any MigrationRepository)?
+    let mangaMigrationService: MangaMigrationService?
     let databaseMaintenance: DatabaseMaintenance?
     let diagnosticsCollector: DiagnosticsCollector
     let downloadRepository: (any DownloadRepository)?
@@ -57,6 +59,8 @@ final class AppEnvironment {
         categoryRepository: (any CategoryRepository)? = nil,
         historyRepository: (any HistoryRepository)? = nil,
         sourceRepository: (any SourceRepository)? = nil,
+        migrationRepository: (any MigrationRepository)? = nil,
+        mangaMigrationService: MangaMigrationService? = nil,
         databaseMaintenance: DatabaseMaintenance? = nil,
         diagnosticsCollector: DiagnosticsCollector = DiagnosticsCollector(),
         downloadRepository: (any DownloadRepository)? = nil,
@@ -92,6 +96,8 @@ final class AppEnvironment {
         self.categoryRepository = categoryRepository
         self.historyRepository = historyRepository
         self.sourceRepository = sourceRepository
+        self.migrationRepository = migrationRepository
+        self.mangaMigrationService = mangaMigrationService
         self.databaseMaintenance = databaseMaintenance
         self.diagnosticsCollector = diagnosticsCollector
         self.downloadRepository = downloadRepository
@@ -260,7 +266,18 @@ final class AppEnvironment {
                 networkMonitor: networkMonitor
             )
 
+            let mangaRepo = GRDBMangaRepository(databaseManager: manager)
             let chapterRepo = GRDBChapterRepository(databaseManager: manager)
+            let migrationRepo = GRDBMigrationRepository(databaseManager: manager)
+            let migrationService = MangaMigrationService(
+                migrationRepository: migrationRepo,
+                mangaRepository: mangaRepo,
+                chapterRepository: chapterRepo,
+                clientRegistry: clientRegistry,
+                deleteDownloadsAction: { sourceID, mangaID in
+                    try await downloadCoordinator.deleteDownloadedManga(sourceID: sourceID, mangaID: mangaID)
+                }
+            )
             let trackerRepo = GRDBTrackerRepository(databaseManager: manager)
             let tokenStore: any TrackerTokenStore = useInMemory
                 ? InMemoryTrackerTokenStore()
@@ -306,11 +323,13 @@ final class AppEnvironment {
 
             return AppEnvironment(
                 settingsStore: settingsStore,
-                mangaRepository: GRDBMangaRepository(databaseManager: manager),
+                mangaRepository: mangaRepo,
                 chapterRepository: chapterRepo,
                 categoryRepository: GRDBCategoryRepository(databaseManager: manager),
                 historyRepository: GRDBHistoryRepository(databaseManager: manager),
                 sourceRepository: GRDBSourceRepository(databaseManager: manager),
+                migrationRepository: migrationRepo,
+                mangaMigrationService: migrationService,
                 databaseMaintenance: databaseMaintenance,
                 diagnosticsCollector: diagnosticsCollector,
                 downloadRepository: downloadRepo,
