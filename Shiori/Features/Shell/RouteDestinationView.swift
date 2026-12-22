@@ -22,6 +22,7 @@ struct RouteDestinationView: View {
                     historyRepository: historyRepo,
                     sourceClientRegistry: environment.sourceClientRegistry,
                     sourceCookieStore: environment.sourceCookieStore,
+                    sourceRepository: environment.sourceRepository,
                     trackerRepository: environment.trackerRepository,
                     trackerSyncCoordinator: environment.trackerSyncCoordinator,
                     downloadRepository: environment.downloadRepository,

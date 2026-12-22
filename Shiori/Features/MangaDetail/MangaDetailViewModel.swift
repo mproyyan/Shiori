@@ -16,6 +16,7 @@ final class MangaDetailViewModel {
     private let historyRepository: any HistoryRepository
     private let sourceClientRegistry: SourceClientRegistry?
     private let sourceCookieStore: SourceCookieStore?
+    private let sourceRepository: (any SourceRepository)?
     private let trackerSyncCoordinator: TrackerSyncCoordinator?
     private let downloadRepository: (any DownloadRepository)?
     private let downloadCoordinator: DownloadCoordinator?
@@ -33,10 +34,12 @@ final class MangaDetailViewModel {
     var isShowingCategorySheet = false
     var isShowingCoverPreview = false
     var isShowingTrackingSheet = false
+    var isShowingWebView = false
     var isSynopsisExpanded = false
     var isRefreshingFromSource = false
     var refreshBanner: String?
     var challengeURL: URL?
+    var sourceBaseURL: String?
     var isSourceDisabled = false
     var errorMessage: String?
 
@@ -81,6 +84,7 @@ final class MangaDetailViewModel {
         historyRepository: any HistoryRepository,
         sourceClientRegistry: SourceClientRegistry? = nil,
         sourceCookieStore: SourceCookieStore? = nil,
+        sourceRepository: (any SourceRepository)? = nil,
         trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
         downloadRepository: (any DownloadRepository)? = nil,
         downloadCoordinator: DownloadCoordinator? = nil
@@ -92,6 +96,7 @@ final class MangaDetailViewModel {
         self.historyRepository = historyRepository
         self.sourceClientRegistry = sourceClientRegistry
         self.sourceCookieStore = sourceCookieStore
+        self.sourceRepository = sourceRepository
         self.trackerSyncCoordinator = trackerSyncCoordinator
         self.downloadRepository = downloadRepository
         self.downloadCoordinator = downloadCoordinator
@@ -104,6 +109,11 @@ final class MangaDetailViewModel {
                 for try await value in mangaRepository.observeManga(id: mangaID) {
                     guard !Task.isCancelled else { return }
                     manga = value
+                    if let value {
+                        sourceBaseURL = (try? await sourceRepository?.fetchSource(id: value.sourceID))?.baseURL
+                    } else {
+                        sourceBaseURL = nil
+                    }
                 }
             } catch is CancellationError {
                 return
@@ -378,6 +388,31 @@ final class MangaDetailViewModel {
     var isOnlineSource: Bool {
         guard let sourceID = manga?.sourceID else { return false }
         return sourceID != ShioriContract.localSourceID && sourceID != "fixture"
+    }
+
+    var webViewURL: URL? {
+        guard let manga,
+              manga.sourceID != ShioriContract.localSourceID,
+              manga.sourceID != "fixture" else {
+            return nil
+        }
+        if let direct = URL(string: manga.url),
+           let scheme = direct.scheme?.lowercased(),
+           scheme == "http" || scheme == "https" {
+            return direct
+        }
+        if let sourceBaseURL,
+           let base = URL(string: sourceBaseURL),
+           let scheme = base.scheme?.lowercased(),
+           scheme == "http" || scheme == "https" {
+            return URL(string: manga.url, relativeTo: base)?.absoluteURL ?? base
+        }
+        return nil
+    }
+
+    func openWebView() {
+        guard webViewURL != nil else { return }
+        isShowingWebView = true
     }
 
     func refreshFromSourceIfEmpty() async {

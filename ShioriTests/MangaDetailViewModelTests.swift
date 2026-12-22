@@ -1,3 +1,4 @@
+import Foundation
 import ShioriCore
 import Testing
 @testable import Shiori
@@ -86,5 +87,31 @@ struct MangaDetailViewModelTests {
     func chapterNumberFormatting() {
         #expect(MangaDetailViewModel.formatChapterNumber(12.0) == "12")
         #expect(MangaDetailViewModel.formatChapterNumber(12.5) == "12.5")
+    }
+
+    @Test("Resolves webViewURL for online sources and hides it for local/fixture sources")
+    func webViewURLResolution() {
+        let vm = MangaDetailViewModel(
+            mangaID: 1,
+            mangaRepository: InMemoryMangaRepository(),
+            chapterRepository: InMemoryChapterRepository(),
+            categoryRepository: InMemoryCategoryRepository(),
+            historyRepository: InMemoryHistoryRepository()
+        )
+
+        vm.manga = Manga(id: 1, sourceID: "fixture", url: "/series/1", title: "Fixture")
+        vm.sourceBaseURL = "https://example.org"
+        #expect(vm.webViewURL == nil)
+
+        vm.manga = Manga(id: 1, sourceID: "local", url: "/local/1", title: "Local")
+        #expect(vm.webViewURL == nil)
+
+        vm.manga = Manga(id: 1, sourceID: "en.mangadex", url: "/title/abc", title: "Online Relative")
+        vm.sourceBaseURL = "https://mangadex.org"
+        #expect(vm.webViewURL?.absoluteString == "https://mangadex.org/title/abc")
+
+        vm.manga = Manga(id: 1, sourceID: "en.webtoon", url: "https://www.webtoons.com/en/romance/test/list?title_no=123", title: "Online Direct")
+        vm.sourceBaseURL = "https://other.example.org"
+        #expect(vm.webViewURL?.absoluteString == "https://www.webtoons.com/en/romance/test/list?title_no=123")
     }
 }

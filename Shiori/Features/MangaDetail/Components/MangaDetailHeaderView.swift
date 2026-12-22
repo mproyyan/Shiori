@@ -2,74 +2,139 @@ import ShioriCore
 import ShioriUI
 import SwiftUI
 
-/// Header section showing cover, title, author/artist, status, synopsis, genres, and primary actions.
+/// Header section showing cover, vertically centered metadata, single-row action bar, synopsis, and genres.
 struct MangaDetailHeaderView: View {
     let manga: Manga
     let primaryCTATitle: String
     let isCTAEnabled: Bool
     let isSynopsisExpanded: Bool
     let assignedCategoryCount: Int
+    let canOpenWebView: Bool
     let onCoverTap: () -> Void
     let onPrimaryCTA: () -> Void
     let onToggleFavorite: () -> Void
     let onOpenCategories: () -> Void
+    let onOpenWebView: () -> Void
     let onToggleSynopsis: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.medium) {
-            HStack(alignment: .top, spacing: DesignTokens.Spacing.medium) {
+            HStack(alignment: .center, spacing: DesignTokens.Spacing.medium) {
                 Button(action: onCoverTap) {
                     CoverImageView(urlString: manga.thumbnailURL, title: manga.title)
-                        .frame(width: 112)
+                        .frame(width: 132)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityHint("Shows full-screen cover preview")
 
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xSmall) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(manga.title)
-                        .font(.title3)
-                        .bold()
+                        .font(.title2.bold())
+                        .lineLimit(3)
 
-                    if let author = manga.author, !author.isEmpty {
-                        Label(author, systemImage: "person")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let author = manga.author, !author.isEmpty {
+                            metadataRow(text: author, systemImage: "person")
+                        }
+
+                        if let artist = manga.artist, !artist.isEmpty, artist != manga.author {
+                            metadataRow(text: artist, systemImage: "paintbrush")
+                        }
+
+                        metadataRow(
+                            text: statusLabel(manga.status),
+                            systemImage: statusSymbol(manga.status)
+                        )
                     }
-
-                    if let artist = manga.artist, !artist.isEmpty, artist != manga.author {
-                        Label(artist, systemImage: "paintbrush")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Label(statusLabel(manga.status), systemImage: statusSymbol(manga.status))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Button(primaryCTATitle, systemImage: "book.pages", action: onPrimaryCTA)
-                .buttonStyle(.borderedProminent)
-                .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.minimumTapTarget)
+            HStack(spacing: 8) {
+                Button(action: onPrimaryCTA) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.fill")
+                            .font(.subheadline.weight(.semibold))
+                        Text(primaryCTATitle)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(isCTAEnabled ? Color.white : Color.secondary)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.minimumTapTarget)
+                    .background(
+                        isCTAEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                }
+                .buttonStyle(.borderless)
                 .disabled(!isCTAEnabled)
+                .accessibilityLabel(primaryCTATitle)
 
-            HStack(spacing: DesignTokens.Spacing.small) {
-                Button(
-                    manga.isFavorite ? "In Library" : "Add to Library",
-                    systemImage: manga.isFavorite ? "heart.fill" : "heart",
-                    action: onToggleFavorite
-                )
-                .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.minimumTapTarget)
+                Button(action: onToggleFavorite) {
+                    Image(systemName: manga.isFavorite ? "heart.fill" : "heart")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(manga.isFavorite ? Color.pink : Color.primary)
+                        .frame(
+                            width: DesignTokens.Layout.minimumTapTarget,
+                            height: DesignTokens.Layout.minimumTapTarget
+                        )
+                        .background(
+                            manga.isFavorite ? AnyShapeStyle(Color.pink.opacity(0.18)) : AnyShapeStyle(.quaternary),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(manga.isFavorite ? "In Library" : "Add to Library")
+                .accessibilityIdentifier("manga-detail-favorite-button")
 
-                Button(
-                    assignedCategoryCount > 0 ? "Categories (\(assignedCategoryCount))" : "Categories",
-                    systemImage: "folder",
-                    action: onOpenCategories
+                Button(action: onOpenCategories) {
+                    Image(systemName: assignedCategoryCount > 0 ? "folder.fill" : "folder")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(assignedCategoryCount > 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        .frame(
+                            width: DesignTokens.Layout.minimumTapTarget,
+                            height: DesignTokens.Layout.minimumTapTarget
+                        )
+                        .background(
+                            assignedCategoryCount > 0 ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.quaternary),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                        .overlay(alignment: .topTrailing) {
+                            if assignedCategoryCount > 0 {
+                                Text("\(assignedCategoryCount)")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(.tint, in: Capsule())
+                                    .offset(x: 4, y: -4)
+                            }
+                        }
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(
+                    assignedCategoryCount > 0 ? "Categories (\(assignedCategoryCount))" : "Categories"
                 )
-                .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.minimumTapTarget)
+                .accessibilityIdentifier("manga-detail-categories-button")
+
+                Button(action: onOpenWebView) {
+                    Image(systemName: "safari")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .opacity(canOpenWebView ? 1.0 : 0.4)
+                        .frame(
+                            width: DesignTokens.Layout.minimumTapTarget,
+                            height: DesignTokens.Layout.minimumTapTarget
+                        )
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.borderless)
+                .disabled(!canOpenWebView)
+                .accessibilityLabel("WebView")
+                .accessibilityIdentifier("manga-detail-webview-button")
             }
 
             if let description = manga.description, !description.isEmpty {
@@ -81,6 +146,7 @@ struct MangaDetailHeaderView: View {
 
                     Button(isSynopsisExpanded ? "Show Less" : "Read More", action: onToggleSynopsis)
                         .font(.subheadline)
+                        .buttonStyle(.borderless)
                 }
             }
 
@@ -100,6 +166,19 @@ struct MangaDetailHeaderView: View {
             }
         }
         .padding(.vertical, DesignTokens.Spacing.small)
+    }
+
+    private func metadataRow(text: String, systemImage: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(width: 18, alignment: .center)
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
     }
 
     private func statusLabel(_ status: MangaStatus) -> String {

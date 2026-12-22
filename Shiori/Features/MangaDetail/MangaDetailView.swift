@@ -20,6 +20,7 @@ struct MangaDetailView: View {
         historyRepository: any HistoryRepository,
         sourceClientRegistry: SourceClientRegistry? = nil,
         sourceCookieStore: SourceCookieStore? = nil,
+        sourceRepository: (any SourceRepository)? = nil,
         trackerRepository: (any TrackerRepository)? = nil,
         trackerSyncCoordinator: TrackerSyncCoordinator? = nil,
         downloadRepository: (any DownloadRepository)? = nil,
@@ -35,6 +36,7 @@ struct MangaDetailView: View {
                 historyRepository: historyRepository,
                 sourceClientRegistry: sourceClientRegistry,
                 sourceCookieStore: sourceCookieStore,
+                sourceRepository: sourceRepository,
                 trackerSyncCoordinator: trackerSyncCoordinator,
                 downloadRepository: downloadRepository,
                 downloadCoordinator: downloadCoordinator
@@ -56,10 +58,12 @@ struct MangaDetailView: View {
                         isCTAEnabled: viewModel.resumeChapter != nil,
                         isSynopsisExpanded: viewModel.isSynopsisExpanded,
                         assignedCategoryCount: viewModel.assignedCategoryIDs.count,
+                        canOpenWebView: viewModel.webViewURL != nil && sourceCookieStore != nil,
                         onCoverTap: { viewModel.isShowingCoverPreview = true },
                         onPrimaryCTA: openResumeChapter,
                         onToggleFavorite: toggleFavorite,
                         onOpenCategories: { viewModel.isShowingCategorySheet = true },
+                        onOpenWebView: { viewModel.openWebView() },
                         onToggleSynopsis: { viewModel.isSynopsisExpanded.toggle() }
                     )
                     .listRowSeparator(.hidden)
@@ -186,6 +190,19 @@ struct MangaDetailView: View {
                 urlString: viewModel.manga?.thumbnailURL,
                 title: viewModel.manga?.title ?? ""
             )
+        }
+        .sheet(isPresented: $viewModel.isShowingWebView) {
+            if let url = viewModel.webViewURL,
+               let sourceID = viewModel.manga?.sourceID,
+               let cookieStore = sourceCookieStore {
+                ChallengeWebViewSheet(
+                    sourceID: sourceID,
+                    initialURL: url,
+                    cookieStore: cookieStore
+                ) {
+                    viewModel.isShowingWebView = false
+                }
+            }
         }
         .sheet(isPresented: Binding(
             get: { viewModel.challengeURL != nil },
