@@ -34,6 +34,35 @@ struct OnlineNetworkingTests {
         #expect(reloaded.cookies(for: url, sourceID: "source.a").isEmpty)
     }
 
+    @Test func cookieStorePersistsVerifiedUserAgentAndClearanceCookieForSearchURL() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appending(path: "ShioriUACookieTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = SourceCookieStore(storageDirectory: dir)
+        let webViewUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"
+        let searchURL = URL(string: "https://comick.live/api/search?q=naruto")!
+        let clearance = try #require(HTTPCookie(properties: [
+            .domain: ".comick.live",
+            .path: "/",
+            .name: "cf_clearance",
+            .value: "clearance-token",
+            .secure: "TRUE",
+            .expires: Date().addingTimeInterval(3600)
+        ]))
+
+        store.syncCookies([clearance], for: "en.comick")
+        store.setUserAgent(webViewUA, for: "en.comick")
+
+        let reloaded = SourceCookieStore(storageDirectory: dir)
+        #expect(reloaded.userAgent(for: "en.comick") == webViewUA)
+        #expect(reloaded.cookies(for: searchURL, sourceID: "en.comick").contains { $0.name == "cf_clearance" && $0.value == "clearance-token" })
+
+        reloaded.clearCookies(for: "en.comick")
+        #expect(reloaded.userAgent(for: "en.comick") == nil)
+        #expect(reloaded.cookies(for: searchURL, sourceID: "en.comick").isEmpty)
+    }
+
     @Test func healthTrackerTransitionsAcrossStates() async {
         let tracker = SourceHealthTracker(windowSize: 10)
         let id = "en.health"
@@ -63,6 +92,14 @@ struct OnlineNetworkingTests {
         #expect(SourceErrorClassifier.classify(URLError(.notConnectedToInternet)) == .offline)
         #expect(SourceErrorClassifier.classify(URLError(.timedOut)) == .timeout)
         #expect(SourceErrorClassifier.classify(RuntimeError.timeout(seconds: 15)) == .timeout)
+        let challengedURL = URL(string: "https://comick.live/api/search?q=naruto")!
+        let baseURL = URL(string: "https://comick.live")!
+        #expect(
+            SourceErrorClassifier.classify(
+                RuntimeError.challengeRequired(url: challengedURL, statusCode: 403),
+                requestURL: baseURL
+            ) == .challengeRequired(url: challengedURL)
+        )
         #expect(
             SourceErrorClassifier.isChallengeResponse(
                 statusCode: 403,
@@ -190,6 +227,49 @@ struct OnlineNetworkingTests {
         await #expect(throws: SourceError.invalidImageData) {
             _ = try await pageSource.loadImageData(for: pages[0])
         }
+    }
+
+    @Test func sourceHTTPSessionOverridesUserAgentWithVerifiedWebViewUA() async throws {
+        let host = ExtTestHarness.uniqueHost(prefix: "sessionua")
+        defer { ExtensionMockURLProtocol.unregister(host: host) }
+
+        final class HeaderBox: @unchecked Sendable {
+            private let lock = NSLock()
+            var userAgent: String?
+            func set(_ ua: String?) {
+                lock.lock()
+                userAgent = ua
+                lock.unlock()
+            }
+            func get() -> String? {
+                lock.lock()
+                defer { lock.unlock() }
+                return userAgent
+            }
+        }
+        let box = HeaderBox()
+        ExtensionMockURLProtocol.register(host: host) { request in
+            box.set(request.value(forHTTPHeaderField: "User-Agent"))
+            return ExtMockResponse(statusCode: 200, string: "ok")
+        }
+
+        let cookieStore = SourceCookieStore()
+        let webViewUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1"
+        cookieStore.setUserAgent(webViewUA, for: "en.sessionua")
+
+        let httpSession = SourceHTTPSession(
+            cookieStore: cookieStore,
+            rateLimiter: PerSourceRateLimiter(minIntervalSeconds: 0),
+            urlSession: ExtTestHarness.makeSession(),
+            resolveDNSForSSRF: false
+        )
+        let url = URL(string: "https://\(host)/img.png")!
+        _ = try await httpSession.fetchData(
+            url: url,
+            headers: ["User-Agent": "Shiori/1.0 (Extension)"],
+            sourceID: "en.sessionua"
+        )
+        #expect(box.get() == webViewUA)
     }
 
     @Test func officialRepositoryURLConstantAndCompositeFactory() async throws {

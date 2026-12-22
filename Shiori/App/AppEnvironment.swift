@@ -206,6 +206,9 @@ final class AppEnvironment {
                     storageDirectory: storagePaths.kvStorageDirectory,
                     cookieStorageProvider: { sourceID in
                         cookieStore.cookieStorage(for: sourceID)
+                    },
+                    userAgentProvider: { sourceID in
+                        cookieStore.userAgent(for: sourceID)
                     }
                 )
             )

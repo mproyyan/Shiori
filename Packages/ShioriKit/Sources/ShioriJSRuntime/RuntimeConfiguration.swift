@@ -21,6 +21,8 @@ public struct RuntimeConfiguration: Sendable {
     public var urlSessionConfigurationFactory: (@Sendable () -> URLSessionConfiguration)?
     /// Optional provider supplying a persistent isolated `HTTPCookieStorage` per `sourceID`.
     public var cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)?
+    /// Optional provider supplying a verified WebView `User-Agent` per `sourceID` so anti-bot cookies remain valid.
+    public var userAgentProvider: (@Sendable (String) -> String?)?
 
     public init(
         hostVersion: String = "1.0.0",
@@ -37,7 +39,8 @@ public struct RuntimeConfiguration: Sendable {
         storageDirectory: URL? = nil,
         resolveDNSForSSRF: Bool = true,
         urlSessionConfigurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil,
-        cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)? = nil
+        cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)? = nil,
+        userAgentProvider: (@Sendable (String) -> String?)? = nil
     ) {
         self.hostVersion = hostVersion
         self.supportedAPIVersion = supportedAPIVersion
@@ -54,5 +57,6 @@ public struct RuntimeConfiguration: Sendable {
         self.resolveDNSForSSRF = resolveDNSForSSRF
         self.urlSessionConfigurationFactory = urlSessionConfigurationFactory
         self.cookieStorageProvider = cookieStorageProvider
+        self.userAgentProvider = userAgentProvider
     }
 }

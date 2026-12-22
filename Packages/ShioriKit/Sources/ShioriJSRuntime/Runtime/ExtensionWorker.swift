@@ -48,6 +48,7 @@ final class ExtensionWorker: @unchecked Sendable {
             maxResponseBytes: config.maxHTTPResponseBytes,
             defaultTimeoutSeconds: config.defaultTimeoutSeconds,
             cookieStorage: config.cookieStorageProvider?(manifest.id),
+            userAgentProvider: config.userAgentProvider,
             configurationFactory: config.urlSessionConfigurationFactory
         )
         self.htmlBridge = HTMLBridge(
@@ -563,6 +564,18 @@ final class ExtensionWorker: @unchecked Sendable {
 
         if let errorJSON {
             let error = Self.decodeRuntimeError(fromJSON: errorJSON)
+            if let challenge = httpBridge.lastRecordedChallenge {
+                let isHTTP403Or503: Bool
+                if case .jsException(let message, _, _) = error {
+                    isHTTP403Or503 = Self.mentionsHTTPChallengeStatus(message)
+                } else {
+                    isHTTP403Or503 = false
+                }
+                if challenge.isExplicitChallenge || isHTTP403Or503 {
+                    cont.resume(throwing: RuntimeError.challengeRequired(url: challenge.url, statusCode: challenge.statusCode))
+                    return
+                }
+            }
             cont.resume(throwing: error)
             return
         }
@@ -630,6 +643,14 @@ final class ExtensionWorker: @unchecked Sendable {
         let lineVal = exception.objectForKeyedSubscript("line")
         let line = (lineVal?.isNumber == true) ? Int(lineVal!.toInt32()) : nil
         return .jsException(message: message, stack: stack, line: line)
+    }
+
+    private static func mentionsHTTPChallengeStatus(_ message: String) -> Bool {
+        guard let regex = try? NSRegularExpression(pattern: #"(?i)\bHTTP\s+(403|503)\b"#) else {
+            return false
+        }
+        let range = NSRange(message.startIndex..<message.endIndex, in: message)
+        return regex.firstMatch(in: message, range: range) != nil
     }
 
     private static func decodeRuntimeError(fromJSON json: String) -> RuntimeError {

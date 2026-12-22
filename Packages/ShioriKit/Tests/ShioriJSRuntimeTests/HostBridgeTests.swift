@@ -297,4 +297,89 @@ struct HostBridgeTests {
         await runtime.unload(extensionID: extA.id)
         await runtime.unload(extensionID: extB.id)
     }
+
+    @Test func httpBridgeOverridesUserAgentWithVerifiedWebViewUA() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "uaoverride")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { request in
+            let ua = request.value(forHTTPHeaderField: "User-Agent") ?? ""
+            return MockHTTPStub(statusCode: 200, headers: ["Content-Type": "text/plain"], body: ua)
+        }
+
+        let webViewUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"
+        var config = TestFixtures.makeConfig()
+        config.userAgentProvider = { sourceID in
+            sourceID == "ua.verified" ? webViewUA : nil
+        }
+
+        let runtime = JSRuntimeManager(configuration: config)
+        let verified = TestFixtures.makeManifest(id: "ua.verified")
+        let defaultExt = TestFixtures.makeManifest(id: "ua.default")
+        let script = """
+        globalThis.ShioriExtension = {
+          echoUA: async () => {
+            const res = await ShioriHost.http.request({
+              url: "https://\(host)/check",
+              headers: { "User-Agent": "Shiori/1.0 (JS)" }
+            });
+            return res.body;
+          }
+        };
+        """
+        try await runtime.load(manifest: verified, script: script)
+        try await runtime.load(manifest: defaultExt, script: script)
+
+        let verifiedEcho = try await runtime.invoke(extensionID: verified.id, method: "echoUA", argumentsJSON: "[]")
+        let defaultEcho = try await runtime.invoke(extensionID: defaultExt.id, method: "echoUA", argumentsJSON: "[]")
+
+        #expect(String(data: verifiedEcho, encoding: .utf8) == #""\#(webViewUA)""#)
+        #expect(String(data: defaultEcho, encoding: .utf8) == #""Shiori/1.0 (JS)""#)
+
+        await runtime.unload(extensionID: verified.id)
+        await runtime.unload(extensionID: defaultExt.id)
+    }
+
+    @Test func runtimePreservesExactChallengedURLWhenJSThrowsOn403Challenge() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "cfsearch")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { request in
+            if request.url?.path == "/api/search" {
+                return MockHTTPStub(
+                    statusCode: 403,
+                    headers: ["cf-mitigated": "challenge", "server": "cloudflare"],
+                    body: "<html><title>Just a moment...</title></html>"
+                )
+            }
+            return MockHTTPStub(statusCode: 200, headers: ["Content-Type": "application/json"], body: "{}")
+        }
+
+        let runtime = JSRuntimeManager(configuration: TestFixtures.makeConfig())
+        let manifest = TestFixtures.makeManifest(id: "cf.search")
+        let script = """
+        globalThis.ShioriExtension = {
+          search: async () => {
+            const res = await ShioriHost.http.request({
+              url: "https://\(host)/api/search?q=naruto"
+            });
+            if (res.status < 200 || res.status >= 300) {
+              throw new Error("API HTTP " + res.status);
+            }
+            return res.body;
+          }
+        };
+        """
+        try await runtime.load(manifest: manifest, script: script)
+
+        let expectedURL = URL(string: "https://\(host)/api/search?q=naruto")!
+        do {
+            _ = try await runtime.invoke(extensionID: manifest.id, method: "search", argumentsJSON: "[]")
+            Issue.record("Expected RuntimeError.challengeRequired")
+        } catch let error as RuntimeError {
+            #expect(error == .challengeRequired(url: expectedURL, statusCode: 403))
+        }
+
+        await runtime.unload(extensionID: manifest.id)
+    }
 }

@@ -49,6 +49,10 @@ public final class SourceHTTPSession: Sendable {
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
+        if let verifiedUA = cookieStore.userAgent(for: sourceID)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !verifiedUA.isEmpty {
+            request.setValue(verifiedUA, forHTTPHeaderField: "User-Agent")
+        }
 
         let cookies = cookieStore.cookies(for: url, sourceID: sourceID)
         if !cookies.isEmpty {

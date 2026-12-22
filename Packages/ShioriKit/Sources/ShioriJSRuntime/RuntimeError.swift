@@ -9,6 +9,7 @@ public enum RuntimeError: Error, Sendable, Equatable, LocalizedError {
     case timeout(seconds: TimeInterval)
     case decodingFailed(method: String, detail: String)
     case networkBlocked(reason: String)
+    case challengeRequired(url: URL, statusCode: Int)
     case resourceLimitExceeded(String)
     case workerFaulted(extensionID: String)
     case notLoaded(extensionID: String)
@@ -34,6 +35,8 @@ public enum RuntimeError: Error, Sendable, Equatable, LocalizedError {
             "Failed to decode response from '\(method)': \(detail)"
         case .networkBlocked(let reason):
             "Network request blocked: \(reason)"
+        case .challengeRequired(let url, let statusCode):
+            "HTTP \(statusCode) anti-bot challenge required at \(url.absoluteString)."
         case .resourceLimitExceeded(let detail):
             "Resource limit exceeded: \(detail)"
         case .workerFaulted(let extensionID):

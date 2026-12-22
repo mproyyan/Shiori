@@ -8,11 +8,18 @@ public final class HTTPBridge: @unchecked Sendable {
     public let maxResponseBytes: Int
     public let defaultTimeoutSeconds: TimeInterval
 
+    struct RecordedChallenge: Sendable {
+        let url: URL
+        let statusCode: Int
+        let isExplicitChallenge: Bool
+    }
+
     private let lock = NSLock()
     private var requestsInCurrentCall = 0
     private var session: URLSession!
     private let delegate: SessionDelegate
     private let cookieStorage: HTTPCookieStorage
+    private let userAgentProvider: (@Sendable (String) -> String?)?
 
     public init(
         sourceID: String,
@@ -21,6 +28,7 @@ public final class HTTPBridge: @unchecked Sendable {
         maxResponseBytes: Int = 10 * 1024 * 1024,
         defaultTimeoutSeconds: TimeInterval = 15.0,
         cookieStorage: HTTPCookieStorage? = nil,
+        userAgentProvider: (@Sendable (String) -> String?)? = nil,
         configurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil
     ) {
         self.sourceID = sourceID
@@ -28,6 +36,7 @@ public final class HTTPBridge: @unchecked Sendable {
         self.maxRequestsPerCall = max(1, maxRequestsPerCall)
         self.maxResponseBytes = max(1, maxResponseBytes)
         self.defaultTimeoutSeconds = max(0.1, defaultTimeoutSeconds)
+        self.userAgentProvider = userAgentProvider
 
         let config = configurationFactory?() ?? URLSessionConfiguration.ephemeral
         if let cookieStorage {
@@ -62,10 +71,16 @@ public final class HTTPBridge: @unchecked Sendable {
         cookieStorage
     }
 
+    /// Exposes the most recent 403/503 challenge metadata observed during the current extension call.
+    var lastRecordedChallenge: RecordedChallenge? {
+        delegate.lastRecordedChallenge
+    }
+
     public func resetCallBudget() {
         lock.lock()
         requestsInCurrentCall = 0
         lock.unlock()
+        delegate.resetRecordedChallenge()
     }
 
     public func request(_ request: HTTPBridgeRequest) async throws -> HTTPBridgeResponse {
@@ -92,6 +107,10 @@ public final class HTTPBridge: @unchecked Sendable {
             for (key, value) in headers {
                 urlRequest.setValue(value, forHTTPHeaderField: key)
             }
+        }
+        if let verifiedUA = userAgentProvider?(sourceID)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !verifiedUA.isEmpty {
+            urlRequest.setValue(verifiedUA, forHTTPHeaderField: "User-Agent")
         }
         // Explicitly attach cookies from this bridge's isolated cookie jar (works identically for live HTTP and URLProtocol).
         if let storedCookies = cookieStorage.cookies(for: url), !storedCookies.isEmpty {
@@ -201,11 +220,24 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
     private let maxResponseBytes: Int
     private let lock = NSLock()
     private var tasks: [Int: TaskState] = [:]
+    private var recordedChallenge: HTTPBridge.RecordedChallenge?
 
     init(validator: URLValidator, cookieStorage: HTTPCookieStorage, maxResponseBytes: Int) {
         self.validator = validator
         self.cookieStorage = cookieStorage
         self.maxResponseBytes = maxResponseBytes
+    }
+
+    var lastRecordedChallenge: HTTPBridge.RecordedChallenge? {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedChallenge
+    }
+
+    func resetRecordedChallenge() {
+        lock.lock()
+        recordedChallenge = nil
+        lock.unlock()
     }
 
     func register(
@@ -350,6 +382,25 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         let body = HTTPBridge.decodeBody(state.buffer, encodingName: bodyEncoding)
         let finalURL = httpResponse.url?.absoluteString ?? task.originalRequest?.url?.absoluteString ?? ""
 
+        if httpResponse.statusCode == 403 || httpResponse.statusCode == 503,
+           let challengedURL = httpResponse.url ?? task.originalRequest?.url {
+            let bodyPreview = String(body.prefix(2048))
+            let isExplicit = Self.isExplicitChallenge(
+                headers: normalizedHeaders,
+                bodyPreview: bodyPreview
+            )
+            lock.lock()
+            // Preserve explicit anti-bot challenges over generic 403/503 responses in the same call.
+            if isExplicit || recordedChallenge?.isExplicitChallenge != true {
+                recordedChallenge = HTTPBridge.RecordedChallenge(
+                    url: challengedURL,
+                    statusCode: httpResponse.statusCode,
+                    isExplicitChallenge: isExplicit
+                )
+            }
+            lock.unlock()
+        }
+
         state.continuation.resume(
             returning: HTTPBridgeResponse(
                 status: httpResponse.statusCode,
@@ -358,5 +409,26 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
                 finalUrl: finalURL
             )
         )
+    }
+
+    private static func isExplicitChallenge(headers: [String: String], bodyPreview: String) -> Bool {
+        for (key, value) in headers {
+            if key.lowercased() == "cf-mitigated", value.lowercased().contains("challenge") {
+                return true
+            }
+            if key.lowercased() == "server", value.lowercased().contains("ddos-guard") {
+                return true
+            }
+        }
+        let lower = bodyPreview.lowercased()
+        let markers = [
+            "just a moment...",
+            "cf-browser-verification",
+            "challenge-platform",
+            "__cf_chl_opt",
+            "checking your browser before accessing",
+            "ddos-guard"
+        ]
+        return markers.contains { lower.contains($0) }
     }
 }

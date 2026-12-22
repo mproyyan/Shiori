@@ -5,6 +5,7 @@ public final class SourceCookieStore: @unchecked Sendable {
     private let lock = NSLock()
     private let storageDirectory: URL?
     private var jars: [String: HTTPCookieStorage] = [:]
+    private var userAgents: [String: String] = [:]
 
     public init(storageDirectory: URL? = nil) {
         self.storageDirectory = storageDirectory
@@ -60,10 +61,49 @@ public final class SourceCookieStore: @unchecked Sendable {
         return jar.cookies ?? []
     }
 
+    public func userAgent(for sourceID: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = userAgents[sourceID] {
+            return cached
+        }
+        guard let fileURL = userAgentFileURL(for: sourceID),
+              let raw = try? String(contentsOf: fileURL, encoding: .utf8) else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        userAgents[sourceID] = trimmed
+        return trimmed
+    }
+
+    public func setUserAgent(_ userAgent: String, for sourceID: String) {
+        let trimmed = userAgent.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        lock.lock()
+        userAgents[sourceID] = trimmed
+        let fileURL = userAgentFileURL(for: sourceID)
+        let dir = storageDirectory
+        lock.unlock()
+
+        guard let fileURL, let dir else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? Data(trimmed.utf8).write(to: fileURL, options: .atomic)
+        #if os(iOS)
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: fileURL.path(percentEncoded: false)
+        )
+        #endif
+    }
+
     public func clearCookies(for sourceID: String) {
         lock.lock()
         let jar = jars[sourceID]
         let file = fileURL(for: sourceID)
+        userAgents.removeValue(forKey: sourceID)
+        let uaFile = userAgentFileURL(for: sourceID)
         lock.unlock()
 
         if let cookies = jar?.cookies {
@@ -73,6 +113,9 @@ public final class SourceCookieStore: @unchecked Sendable {
         }
         if let file {
             try? FileManager.default.removeItem(at: file)
+        }
+        if let uaFile {
+            try? FileManager.default.removeItem(at: uaFile)
         }
     }
 
@@ -108,6 +151,10 @@ public final class SourceCookieStore: @unchecked Sendable {
 
     private func fileURL(for sourceID: String) -> URL? {
         storageDirectory?.appending(path: "\(ExtensionStoragePaths.sanitize(sourceID)).json")
+    }
+
+    private func userAgentFileURL(for sourceID: String) -> URL? {
+        storageDirectory?.appending(path: "\(ExtensionStoragePaths.sanitize(sourceID)).ua.txt")
     }
 
     private static func loadCookies(from fileURL: URL) -> [HTTPCookie] {

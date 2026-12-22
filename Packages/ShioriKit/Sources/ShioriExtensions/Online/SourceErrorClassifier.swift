@@ -45,6 +45,8 @@ public enum SourceErrorClassifier {
                 return .sourceUnavailable(sourceID: id)
             case .networkBlocked(let reason):
                 return .extensionBroken(reason)
+            case .challengeRequired(let url, _):
+                return .challengeRequired(url: url)
             case .resourceLimitExceeded(let detail):
                 return .extensionBroken(detail)
             case .incompatibleAPIVersion(let req, let supported):
