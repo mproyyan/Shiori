@@ -223,4 +223,29 @@ final class ShioriUITests: XCTestCase {
         let healthy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Healthy (ok)'")).firstMatch
         XCTAssertTrue(healthy.waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testMigrateTabAndMangaDetailMigrateFlow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-in-memory", "-ui-testing-seed-fixtures"]
+        app.launch()
+
+        // Browse -> Migrate segment lists library sources.
+        app.tabBars.buttons["Browse"].tap()
+        let migrateSegment = app.segmentedControls.buttons["Migrate"]
+        XCTAssertTrue(migrateSegment.waitForExistence(timeout: 5))
+        migrateSegment.tap()
+        XCTAssertTrue(app.staticTexts["Library Sources"].waitForExistence(timeout: 5))
+
+        // Library -> Manga Detail -> Migrate button opens Migrate Manga screen.
+        app.tabBars.buttons["Library"].tap()
+        let sampleCard = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paper Lantern Chronicles'")).firstMatch
+        XCTAssertTrue(sampleCard.waitForExistence(timeout: 5))
+        sampleCard.tap()
+
+        let migrateButton = app.buttons["manga-detail-migrate-button"]
+        XCTAssertTrue(migrateButton.waitForExistence(timeout: 5))
+        migrateButton.tap()
+        XCTAssertTrue(app.navigationBars["Migrate Manga"].waitForExistence(timeout: 5))
+    }
 }
