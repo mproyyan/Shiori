@@ -49,6 +49,7 @@ final class ExtensionWorker: @unchecked Sendable {
             defaultTimeoutSeconds: config.defaultTimeoutSeconds,
             cookieStorage: config.cookieStorageProvider?(manifest.id),
             userAgentProvider: config.userAgentProvider,
+            verifiedWebViewTransport: config.verifiedWebViewTransport,
             configurationFactory: config.urlSessionConfigurationFactory
         )
         self.htmlBridge = HTMLBridge(

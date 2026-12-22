@@ -20,6 +20,7 @@ public final class HTTPBridge: @unchecked Sendable {
     private let delegate: SessionDelegate
     private let cookieStorage: HTTPCookieStorage
     private let userAgentProvider: (@Sendable (String) -> String?)?
+    private let verifiedWebViewTransport: (@Sendable (String, HTTPBridgeRequest) async throws -> HTTPBridgeResponse)?
 
     public init(
         sourceID: String,
@@ -29,6 +30,7 @@ public final class HTTPBridge: @unchecked Sendable {
         defaultTimeoutSeconds: TimeInterval = 15.0,
         cookieStorage: HTTPCookieStorage? = nil,
         userAgentProvider: (@Sendable (String) -> String?)? = nil,
+        verifiedWebViewTransport: (@Sendable (String, HTTPBridgeRequest) async throws -> HTTPBridgeResponse)? = nil,
         configurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil
     ) {
         self.sourceID = sourceID
@@ -37,6 +39,7 @@ public final class HTTPBridge: @unchecked Sendable {
         self.maxResponseBytes = max(1, maxResponseBytes)
         self.defaultTimeoutSeconds = max(0.1, defaultTimeoutSeconds)
         self.userAgentProvider = userAgentProvider
+        self.verifiedWebViewTransport = verifiedWebViewTransport
 
         let config = configurationFactory?() ?? URLSessionConfiguration.ephemeral
         if let cookieStorage {
@@ -130,7 +133,7 @@ public final class HTTPBridge: @unchecked Sendable {
         let followRedirects = request.followRedirects ?? true
         let encodingName = request.encoding
 
-        return try await withCheckedThrowingContinuation { continuation in
+        let response = try await withCheckedThrowingContinuation { continuation in
             let task = session.dataTask(with: urlRequest)
             delegate.register(
                 taskID: task.taskIdentifier,
@@ -140,6 +143,43 @@ public final class HTTPBridge: @unchecked Sendable {
             )
             task.resume()
         }
+
+        if (response.status == 403 || response.status == 503),
+           let verifiedWebViewTransport,
+           let verifiedUA = userAgentProvider?(sourceID)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !verifiedUA.isEmpty {
+            let fallback: HTTPBridgeResponse
+            do {
+                fallback = try await verifiedWebViewTransport(sourceID, request)
+            } catch let runtimeError as RuntimeError {
+                throw runtimeError
+            } catch {
+                return response
+            }
+
+            if !fallback.finalUrl.isEmpty {
+                _ = try validator.validate(fallback.finalUrl)
+            }
+            guard fallback.body.utf8.count <= maxResponseBytes else {
+                throw RuntimeError.resourceLimitExceeded(
+                    "HTTP response exceeds maximum allowed size of \(maxResponseBytes) bytes."
+                )
+            }
+
+            delegate.resetRecordedChallenge()
+            if fallback.status == 403 || fallback.status == 503,
+               let challengedURL = URL(string: fallback.finalUrl) ?? URL(string: request.url) {
+                delegate.recordChallengeIfNeeded(
+                    statusCode: fallback.status,
+                    url: challengedURL,
+                    headers: fallback.headers,
+                    body: fallback.body
+                )
+            }
+            return fallback
+        }
+
+        return response
     }
 
     public func cancelAllRequests() {
@@ -237,6 +277,30 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
     func resetRecordedChallenge() {
         lock.lock()
         recordedChallenge = nil
+        lock.unlock()
+    }
+
+    func recordChallengeIfNeeded(
+        statusCode: Int,
+        url: URL,
+        headers: [String: String],
+        body: String
+    ) {
+        guard statusCode == 403 || statusCode == 503 else { return }
+        let bodyPreview = String(body.prefix(2048))
+        let isExplicit = Self.isExplicitChallenge(
+            headers: headers,
+            bodyPreview: bodyPreview
+        )
+        lock.lock()
+        // Preserve explicit anti-bot challenges over generic 403/503 responses in the same call.
+        if isExplicit || recordedChallenge?.isExplicitChallenge != true {
+            recordedChallenge = HTTPBridge.RecordedChallenge(
+                url: url,
+                statusCode: statusCode,
+                isExplicitChallenge: isExplicit
+            )
+        }
         lock.unlock()
     }
 
@@ -384,21 +448,12 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
 
         if httpResponse.statusCode == 403 || httpResponse.statusCode == 503,
            let challengedURL = httpResponse.url ?? task.originalRequest?.url {
-            let bodyPreview = String(body.prefix(2048))
-            let isExplicit = Self.isExplicitChallenge(
+            recordChallengeIfNeeded(
+                statusCode: httpResponse.statusCode,
+                url: challengedURL,
                 headers: normalizedHeaders,
-                bodyPreview: bodyPreview
+                body: body
             )
-            lock.lock()
-            // Preserve explicit anti-bot challenges over generic 403/503 responses in the same call.
-            if isExplicit || recordedChallenge?.isExplicitChallenge != true {
-                recordedChallenge = HTTPBridge.RecordedChallenge(
-                    url: challengedURL,
-                    statusCode: httpResponse.statusCode,
-                    isExplicitChallenge: isExplicit
-                )
-            }
-            lock.unlock()
         }
 
         state.continuation.resume(

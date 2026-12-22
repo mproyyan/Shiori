@@ -6,6 +6,7 @@ public final class SourceCookieStore: @unchecked Sendable {
     private let storageDirectory: URL?
     private var jars: [String: HTTPCookieStorage] = [:]
     private var userAgents: [String: String] = [:]
+    private var clearHandlers: [@Sendable (String) -> Void] = []
 
     public init(storageDirectory: URL? = nil) {
         self.storageDirectory = storageDirectory
@@ -98,12 +99,19 @@ public final class SourceCookieStore: @unchecked Sendable {
         #endif
     }
 
+    public func addClearHandler(_ handler: @escaping @Sendable (String) -> Void) {
+        lock.lock()
+        clearHandlers.append(handler)
+        lock.unlock()
+    }
+
     public func clearCookies(for sourceID: String) {
         lock.lock()
         let jar = jars[sourceID]
         let file = fileURL(for: sourceID)
         userAgents.removeValue(forKey: sourceID)
         let uaFile = userAgentFileURL(for: sourceID)
+        let handlers = clearHandlers
         lock.unlock()
 
         if let cookies = jar?.cookies {
@@ -116,6 +124,9 @@ public final class SourceCookieStore: @unchecked Sendable {
         }
         if let uaFile {
             try? FileManager.default.removeItem(at: uaFile)
+        }
+        for handler in handlers {
+            handler(sourceID)
         }
     }
 

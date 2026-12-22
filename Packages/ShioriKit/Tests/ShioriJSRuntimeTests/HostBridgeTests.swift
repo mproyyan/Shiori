@@ -382,4 +382,219 @@ struct HostBridgeTests {
 
         await runtime.unload(extensionID: manifest.id)
     }
+
+    @Test func unverifiedSourceDoesNotInvokeWebViewFallbackTransport() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "wvf-unverified")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { _ in
+            MockHTTPStub(
+                statusCode: 403,
+                headers: ["cf-mitigated": "challenge", "server": "cloudflare"],
+                body: "<html><title>Just a moment...</title></html>"
+            )
+        }
+
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            var count = 0
+            func bump() {
+                lock.lock()
+                count += 1
+                lock.unlock()
+            }
+            var value: Int {
+                lock.lock()
+                defer { lock.unlock() }
+                return count
+            }
+        }
+        let counter = Counter()
+
+        var config = TestFixtures.makeConfig()
+        config.userAgentProvider = { _ in nil }
+        config.verifiedWebViewTransport = { _, req in
+            counter.bump()
+            return HTTPBridgeResponse(status: 200, headers: [:], body: "{}", finalUrl: req.url)
+        }
+
+        let runtime = JSRuntimeManager(configuration: config)
+        let manifest = TestFixtures.makeManifest(id: "wvf.unverified")
+        let script = """
+        globalThis.ShioriExtension = {
+          search: async () => {
+            const res = await ShioriHost.http.request({ url: "https://\(host)/api/search?q=test" });
+            if (res.status < 200 || res.status >= 300) throw new Error("API HTTP " + res.status);
+            return res.body;
+          }
+        };
+        """
+        try await runtime.load(manifest: manifest, script: script)
+
+        let expectedURL = URL(string: "https://\(host)/api/search?q=test")!
+        do {
+            _ = try await runtime.invoke(extensionID: manifest.id, method: "search", argumentsJSON: "[]")
+            Issue.record("Expected RuntimeError.challengeRequired")
+        } catch let error as RuntimeError {
+            #expect(error == .challengeRequired(url: expectedURL, statusCode: 403))
+        }
+        #expect(counter.value == 0)
+
+        await runtime.unload(extensionID: manifest.id)
+    }
+
+    @Test func verifiedSourceFallsBackToWebViewTransportAndClearsChallengeOnSuccess() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "wvf-verified")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { _ in
+            MockHTTPStub(
+                statusCode: 403,
+                headers: ["cf-mitigated": "challenge", "server": "cloudflare"],
+                body: "<html><title>Just a moment...</title></html>"
+            )
+        }
+
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            var count = 0
+            func bump() {
+                lock.lock()
+                count += 1
+                lock.unlock()
+            }
+            var value: Int {
+                lock.lock()
+                defer { lock.unlock() }
+                return count
+            }
+        }
+        let counter = Counter()
+
+        var config = TestFixtures.makeConfig()
+        config.userAgentProvider = { _ in "Mozilla/5.0 (iPhone) Safari/604.1" }
+        config.verifiedWebViewTransport = { sourceID, req in
+            #expect(sourceID == "wvf.verified")
+            counter.bump()
+            return HTTPBridgeResponse(
+                status: 200,
+                headers: ["Content-Type": "application/json"],
+                body: #"{"data":[{"title":"Maybe Meant to Be"}]}"#,
+                finalUrl: req.url
+            )
+        }
+
+        let runtime = JSRuntimeManager(configuration: config)
+        let manifest = TestFixtures.makeManifest(id: "wvf.verified")
+        let script = """
+        globalThis.ShioriExtension = {
+          search: async () => {
+            const res = await ShioriHost.http.request({ url: "https://\(host)/api/search?q=maybe" });
+            if (res.status < 200 || res.status >= 300) throw new Error("API HTTP " + res.status);
+            return JSON.parse(res.body).data[0].title;
+          }
+        };
+        """
+        try await runtime.load(manifest: manifest, script: script)
+
+        let data = try await runtime.invoke(extensionID: manifest.id, method: "search", argumentsJSON: "[]")
+        #expect(String(data: data, encoding: .utf8) == #""Maybe Meant to Be""#)
+        #expect(counter.value == 1)
+
+        await runtime.unload(extensionID: manifest.id)
+    }
+
+    @Test func verifiedSourcePropagatesFallbackChallengeAndEnforcesSecurityLimits() async throws {
+        let host = TestFixtures.uniqueHost(prefix: "wvf-limits")
+        defer { MockURLProtocol.unregister(host: host) }
+
+        MockURLProtocol.register(host: host) { _ in
+            MockHTTPStub(
+                statusCode: 403,
+                headers: ["cf-mitigated": "challenge", "server": "cloudflare"],
+                body: "<html><title>Just a moment...</title></html>"
+            )
+        }
+
+        // 1. Fallback still returns 403 challenge -> propagate fallback URL.
+        let fallbackURL = URL(string: "https://\(host)/challenge-redirect")!
+        var challengeConfig = TestFixtures.makeConfig()
+        challengeConfig.userAgentProvider = { _ in "Mozilla/5.0 (iPhone) Safari/604.1" }
+        challengeConfig.verifiedWebViewTransport = { _, _ in
+            HTTPBridgeResponse(
+                status: 403,
+                headers: ["cf-mitigated": "challenge"],
+                body: "Just a moment...",
+                finalUrl: fallbackURL.absoluteString
+            )
+        }
+
+        let challengeRuntime = JSRuntimeManager(configuration: challengeConfig)
+        let challengeManifest = TestFixtures.makeManifest(id: "wvf.still403")
+        let script = """
+        globalThis.ShioriExtension = {
+          search: async () => {
+            const res = await ShioriHost.http.request({ url: "https://\(host)/api/search" });
+            if (res.status < 200 || res.status >= 300) throw new Error("API HTTP " + res.status);
+            return res.body;
+          }
+        };
+        """
+        try await challengeRuntime.load(manifest: challengeManifest, script: script)
+        do {
+            _ = try await challengeRuntime.invoke(extensionID: challengeManifest.id, method: "search", argumentsJSON: "[]")
+            Issue.record("Expected RuntimeError.challengeRequired from fallback")
+        } catch let error as RuntimeError {
+            #expect(error == .challengeRequired(url: fallbackURL, statusCode: 403))
+        }
+        await challengeRuntime.unload(extensionID: challengeManifest.id)
+
+        // 2. SSRF finalUrl from fallback is rejected.
+        var ssrfConfig = TestFixtures.makeConfig()
+        ssrfConfig.userAgentProvider = { _ in "Mozilla/5.0 (iPhone) Safari/604.1" }
+        ssrfConfig.verifiedWebViewTransport = { _, _ in
+            HTTPBridgeResponse(status: 200, headers: [:], body: "ok", finalUrl: "http://127.0.0.1/secret")
+        }
+        let ssrfBridge = HTTPBridge(
+            sourceID: "wvf.ssrf",
+            validator: URLValidator(allowInsecureHTTP: false, resolveDNS: false),
+            userAgentProvider: ssrfConfig.userAgentProvider,
+            verifiedWebViewTransport: ssrfConfig.verifiedWebViewTransport,
+            configurationFactory: ssrfConfig.urlSessionConfigurationFactory
+        )
+        defer { ssrfBridge.invalidate() }
+        do {
+            _ = try await ssrfBridge.request(HTTPBridgeRequest(url: "https://\(host)/api/search"))
+            Issue.record("Expected SSRF networkBlocked error")
+        } catch let error as RuntimeError {
+            if case .networkBlocked = error {
+                // expected
+            } else {
+                Issue.record("Expected networkBlocked, got \(error)")
+            }
+        }
+
+        // 3. Oversized body from fallback is rejected.
+        let sizeBridge = HTTPBridge(
+            sourceID: "wvf.size",
+            validator: URLValidator(allowInsecureHTTP: false, resolveDNS: false),
+            maxResponseBytes: 16,
+            userAgentProvider: { _ in "Mozilla/5.0 (iPhone) Safari/604.1" },
+            verifiedWebViewTransport: { _, req in
+                HTTPBridgeResponse(status: 200, headers: [:], body: String(repeating: "x", count: 64), finalUrl: req.url)
+            },
+            configurationFactory: ssrfConfig.urlSessionConfigurationFactory
+        )
+        defer { sizeBridge.invalidate() }
+        do {
+            _ = try await sizeBridge.request(HTTPBridgeRequest(url: "https://\(host)/api/search"))
+            Issue.record("Expected resourceLimitExceeded error")
+        } catch let error as RuntimeError {
+            if case .resourceLimitExceeded = error {
+                // expected
+            } else {
+                Issue.record("Expected resourceLimitExceeded, got \(error)")
+            }
+        }
+    }
 }

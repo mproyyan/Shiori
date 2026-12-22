@@ -23,6 +23,9 @@ public struct RuntimeConfiguration: Sendable {
     public var cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)?
     /// Optional provider supplying a verified WebView `User-Agent` per `sourceID` so anti-bot cookies remain valid.
     public var userAgentProvider: (@Sendable (String) -> String?)?
+    /// Optional WebKit-backed HTTP transport invoked only when `URLSession` hits a 403/503 challenge
+    /// for a source that the user has already verified in WebView (`userAgentProvider?(sourceID) != nil`).
+    public var verifiedWebViewTransport: (@Sendable (String, HTTPBridgeRequest) async throws -> HTTPBridgeResponse)?
 
     public init(
         hostVersion: String = "1.0.0",
@@ -40,7 +43,8 @@ public struct RuntimeConfiguration: Sendable {
         resolveDNSForSSRF: Bool = true,
         urlSessionConfigurationFactory: (@Sendable () -> URLSessionConfiguration)? = nil,
         cookieStorageProvider: (@Sendable (String) -> HTTPCookieStorage)? = nil,
-        userAgentProvider: (@Sendable (String) -> String?)? = nil
+        userAgentProvider: (@Sendable (String) -> String?)? = nil,
+        verifiedWebViewTransport: (@Sendable (String, HTTPBridgeRequest) async throws -> HTTPBridgeResponse)? = nil
     ) {
         self.hostVersion = hostVersion
         self.supportedAPIVersion = supportedAPIVersion
@@ -58,5 +62,6 @@ public struct RuntimeConfiguration: Sendable {
         self.urlSessionConfigurationFactory = urlSessionConfigurationFactory
         self.cookieStorageProvider = cookieStorageProvider
         self.userAgentProvider = userAgentProvider
+        self.verifiedWebViewTransport = verifiedWebViewTransport
     }
 }
